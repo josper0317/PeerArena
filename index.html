@@ -735,8 +735,9 @@ function createRoom(attempt,fixed){
   });
 }
 $('#find').onclick=()=>findMatch(0);
-// Matchmaking without a server: public lobbies live at fixed peer IDs. Try to join each in turn;
-// if none is open, host the first free slot so the next searcher finds it.
+// Matchmaking without a server: public lobbies live at fixed peer IDs. Probe all of them at once
+// (the signaling server takes ~5s to report an empty ID, so probing one by one is far too slow),
+// join the first open lobby in order, or host the first free slot so the next searcher finds it.
 function findMatch(retry){
   menuErr('');cleanup(true);
   if(!peerReady()){menuErr('PeerJS failed to load (blocked or offline). Reload the page.');return;}
@@ -744,22 +745,40 @@ function findMatch(retry){
   btn.disabled=true;btn.textContent='Searching…';$('#create').disabled=true;$('#join').disabled=true;
   const fail=m=>{if(tok!==mmToken)return;cleanup(true);menuErr(m);};
   const p=peer=new Peer(undefined,PEER_OPTS);
-  let cur=null,opened=false;
+  const pending=new Map();   // peer id -> function that settles that probe as 'none'
+  let opened=false;
   const sigTimer=setTimeout(()=>{if(!opened)fail('Cannot reach the PeerJS server. Check your connection.');},15000);
   p.on('error',err=>{
     if(tok!==mmToken)return;
-    if(err.type==='peer-unavailable'&&cur){cur('none');return;}
+    if(err.type==='peer-unavailable'){
+      const msg=String(err.message||'');
+      let hit=null;for(const [id,f] of pending)if(msg.includes(id)){hit=f;break;}
+      if(!hit&&pending.size)hit=pending.values().next().value;
+      if(hit)hit('none');
+      return;
+    }
     clearTimeout(sigTimer);fail(netErrText(err));
   });
   p.on('disconnected',()=>{try{p.reconnect()}catch(e){}});
-  function tryJoin(code){
+  // Probe a slot: resolves 'none' (nobody there) or {conn} once the data channel to its host is open.
+  function probe(code){
+    return new Promise(res=>{
+      const id=PREFIX+code;let done=false;
+      const finish=r=>{if(done)return;done=true;clearTimeout(t);pending.delete(id);res(r);};
+      const conn=p.connect(id,{reliable:true,serialization:'json'});
+      const t=setTimeout(()=>{try{conn.close()}catch(e){}finish('none');},12000);
+      pending.set(id,finish);
+      conn.on('open',()=>finish({conn}));
+      conn.on('error',()=>finish('none'));
+      conn.on('close',()=>finish('none'));
+    });
+  }
+  // Ask one host to let us in: 'ok' (joined), or 'full'/'none'.
+  function ask(conn){
     return new Promise(res=>{
       let done=false;
-      const finish=r=>{if(done)return;done=true;clearTimeout(t);cur=null;res(r);};
-      const conn=p.connect(PREFIX+code,{reliable:true,serialization:'json'});
+      const finish=r=>{if(done)return;done=true;clearTimeout(t);res(r);};
       const t=setTimeout(()=>{try{conn.close()}catch(e){}finish('none');},8000);
-      cur=finish;
-      conn.on('open',()=>conn.send({t:'hello',name:myName()}));
       conn.on('data',m=>{
         if(done){if(hostConn===conn)onClientData(m);return;}
         if(m&&m.t==='full'){try{conn.close()}catch(e){}finish('full');}
@@ -769,18 +788,23 @@ function findMatch(retry){
         if(!done)finish('none');
         else if(hostConn===conn&&phase!=='menu'){cleanup(true);menuErr('The host left the room.');}
       });
-      conn.on('error',()=>{if(!done)finish('none');});
+      conn.send({t:'hello',name:myName()});
     });
   }
   p.on('open',async()=>{
     opened=true;clearTimeout(sigTimer);
-    let free=-1;
+    const probes=Array.from({length:MM_SLOTS},(_,i)=>probe(MM_CODE(i)));
+    let free=-1,joined=false;
     for(let i=0;i<MM_SLOTS;i++){
-      const r=await tryJoin(MM_CODE(i));
+      const r=await probes[i];
       if(tok!==mmToken)return;
-      if(r==='ok')return;
-      if(r==='none'&&free<0)free=i;
+      if(joined){if(r!=='none')try{r.conn.close()}catch(e){}continue;}
+      if(r==='none'){if(free<0)free=i;continue;}
+      const a=await ask(r.conn);
+      if(tok!==mmToken)return;
+      if(a==='ok')joined=true;
     }
+    if(joined)return;
     if(free<0){fail('All public matches are full. Try again in a moment.');return;}
     createRoom(retry,MM_CODE(free));
   });
