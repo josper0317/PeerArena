@@ -161,6 +161,7 @@ body{background:radial-gradient(900px 500px at 50% -10%,#1d2535 0,transparent 70
     <button id="solo" class="primary">Play solo</button>
     <p class="hint">Every bot is an enemy to you and to each other, so expect them to fight among themselves too.</p>
     <div class="or">or play online</div>
+    <button id="find" class="primary">Find match</button>
     <button id="create">Host a room</button>
     <div class="or">or join a room</div>
     <div class="row"><input id="code" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" aria-label="Room code"><button id="join">Join</button></div>
@@ -246,6 +247,8 @@ const $=s=>document.querySelector(s);
 const PREFIX='peerarena-v1-';
 const PEER_OPTS={debug:1,config:{iceCandidatePoolSize:4,iceServers:[
   {urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},
+  {urls:'stun:stun.relay.metered.ca:80'},
+  {urls:['turn:global.relay.metered.ca:80','turn:global.relay.metered.ca:80?transport=tcp','turn:global.relay.metered.ca:443','turns:global.relay.metered.ca:443?transport=tcp'],username:'3ab40feb1d5f56beb6c28692',credential:'+sgrfkrNiYTVYFOi'},
   {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}
 ]}};
 function peerReady(){return typeof Peer!=='undefined';}
@@ -650,6 +653,8 @@ const CODE_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 // ---------- shared state ----------
 let peer=null,hostConn=null,isHost=false,myPid=-1,roomCode='',phase='menu';
+let mmToken=0;             // bumped on cleanup; cancels an in-flight match search
+const MM_SLOTS=6,MM_CODE=i=>'PUB0'+(i+1);   // public lobby codes PUB01..PUB06 (random room codes never contain 0 or 1, so no clash)
 const players=new Map();   // host only: pid -> sim player
 const conns=new Map();     // host only: pid -> DataConnection
 const roster=new Map();    // everyone: pid -> {name,color,bot}
@@ -705,9 +710,9 @@ $('#code').addEventListener('keydown',e=>{if(e.key==='Enter')$('#join').click();
 
 // ---------- host: room + networking ----------
 function randCode(){let s='';for(let i=0;i<5;i++)s+=CODE_CHARS[Math.random()*CODE_CHARS.length|0];return s;}
-function createRoom(attempt){
+function createRoom(attempt,fixed){
   cleanup(true);
-  isHost=true;roomCode=randCode();
+  isHost=true;roomCode=fixed||randCode();
   $('#create').disabled=true;
   if(!peerReady()){$('#create').disabled=false;menuErr('PeerJS failed to load (blocked or offline). Reload the page.');return;}
   peer=new Peer(PREFIX+roomCode,PEER_OPTS);
@@ -723,9 +728,61 @@ function createRoom(attempt){
   });
   peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
   peer.on('error',err=>{
+    if(err.type==='unavailable-id'&&fixed){if(attempt<3)findMatch(attempt+1);else{cleanup(true);menuErr('Could not set up a match. Try again.');}return;}
     if(err.type==='unavailable-id'&&attempt<4){createRoom(attempt+1);return;}
     $('#create').disabled=false;
     if(!roomCode||phase==='menu'){cleanup(true);menuErr(netErrText(err));}else toast('Network issue: '+err.type);
+  });
+}
+$('#find').onclick=()=>findMatch(0);
+// Matchmaking without a server: public lobbies live at fixed peer IDs. Try to join each in turn;
+// if none is open, host the first free slot so the next searcher finds it.
+function findMatch(retry){
+  menuErr('');cleanup(true);
+  if(!peerReady()){menuErr('PeerJS failed to load (blocked or offline). Reload the page.');return;}
+  const tok=mmToken,btn=$('#find');
+  btn.disabled=true;btn.textContent='Searching…';$('#create').disabled=true;$('#join').disabled=true;
+  const fail=m=>{if(tok!==mmToken)return;cleanup(true);menuErr(m);};
+  const p=peer=new Peer(undefined,PEER_OPTS);
+  let cur=null,opened=false;
+  const sigTimer=setTimeout(()=>{if(!opened)fail('Cannot reach the PeerJS server. Check your connection.');},15000);
+  p.on('error',err=>{
+    if(tok!==mmToken)return;
+    if(err.type==='peer-unavailable'&&cur){cur('none');return;}
+    clearTimeout(sigTimer);fail(netErrText(err));
+  });
+  p.on('disconnected',()=>{try{p.reconnect()}catch(e){}});
+  function tryJoin(code){
+    return new Promise(res=>{
+      let done=false;
+      const finish=r=>{if(done)return;done=true;clearTimeout(t);cur=null;res(r);};
+      const conn=p.connect(PREFIX+code,{reliable:true,serialization:'json'});
+      const t=setTimeout(()=>{try{conn.close()}catch(e){}finish('none');},8000);
+      cur=finish;
+      conn.on('open',()=>conn.send({t:'hello',name:myName()}));
+      conn.on('data',m=>{
+        if(done){if(hostConn===conn)onClientData(m);return;}
+        if(m&&m.t==='full'){try{conn.close()}catch(e){}finish('full');}
+        else if(m&&m.t==='welcome'){hostConn=conn;finish('ok');onClientData(m);}
+      });
+      conn.on('close',()=>{
+        if(!done)finish('none');
+        else if(hostConn===conn&&phase!=='menu'){cleanup(true);menuErr('The host left the room.');}
+      });
+      conn.on('error',()=>{if(!done)finish('none');});
+    });
+  }
+  p.on('open',async()=>{
+    opened=true;clearTimeout(sigTimer);
+    let free=-1;
+    for(let i=0;i<MM_SLOTS;i++){
+      const r=await tryJoin(MM_CODE(i));
+      if(tok!==mmToken)return;
+      if(r==='ok')return;
+      if(r==='none'&&free<0)free=i;
+    }
+    if(free<0){fail('All public matches are full. Try again in a moment.');return;}
+    createRoom(retry,MM_CODE(free));
   });
 }
 function netErrText(err){
@@ -2028,7 +2085,8 @@ function cleanup(toMenu){
   peer=null;hostConn=null;isHost=false;solo=false;myPid=-1;roomCode='';laserOff=0;
   players.clear();conns.clear();roster.clear();view.clear();bullets=[];bulletsNet=[];pickups=[];pickupsNet=[];events=[];particles=[];fxs.length=0;scorches.length=0;trails.length=0;
   loadMap(0);
-  $('#create').disabled=false;$('#join').disabled=false;
+  mmToken++;
+  $('#create').disabled=false;$('#join').disabled=false;$('#find').disabled=false;$('#find').textContent='Find match';
   if(toMenu){phase='menu';show('menu');}
 }
 })();
