@@ -373,6 +373,7 @@ body{background:radial-gradient(900px 500px at 50% -10%,#1d2535 0,transparent 70
 @keyframes ldBob{from{transform:translateY(-.7px)}to{transform:translateY(.7px)}}
 .ldpct{font-family:var(--display);font-weight:700;font-size:clamp(28px,9vmin,52px);line-height:1;color:var(--btn);font-variant-numeric:tabular-nums}
 .ldtext{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--mute)}
+#ping{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);font-size:10px;letter-spacing:.1em;pointer-events:none;white-space:nowrap;z-index:3;text-shadow:0 1px 3px #000}
 </style>
 </head>
 <body>
@@ -511,6 +512,7 @@ window.ldMover=function(box){
   <canvas id="mini" aria-label="Minimap"></canvas>
   <div class="hud" id="board"></div>
   <div class="hud" id="target"></div>
+  <div id="ping" hidden></div>
   <div class="hud" id="feed"></div>
   <div class="hud" id="respawn" hidden></div>
   <div id="touch" hidden>
@@ -987,7 +989,7 @@ const conns=new Map();     // host only: pid -> DataConnection
 const roster=new Map();    // everyone: pid -> {name,color,bot}
 const view=new Map();      // everyone: pid -> render state
 let autoT=true,atg=-1;
-let bulletsNet=[],snapT=0,events=[],bullets=[],particles=[];
+let bulletsLt=0,bulletsNet=[],snapT=0,events=[],bullets=[],particles=[];
 const fxs=[],scorches=[],trails=[];   // trails: wheel/tread marks left by moving tanks, hold 0.5s then fade out over 0.5s
 const TRAIL_HOLD=.5,TRAIL_FADE=.5,TRAIL_LIFE=TRAIL_HOLD+TRAIL_FADE,TRAIL_EVERY=2,TRAIL_OFF=36,TRAIL_STEP=7;   // realistic explosion layers (fireball, smoke, shockwave, sparks, debris) and burn marks on the ground
 let pickupsNet=[];                              // everyone: [id,type,x,y] type 'a' = ammunition, 'b' = shield battery
@@ -1283,11 +1285,13 @@ function onHostData(conn,msg){
     const p=players.size<MAXP?addPlayer(cleanName(msg.name),false):null;
     if(!p){conn.send({t:'full'});setTimeout(()=>conn.close(),300);return;}
     p.xp=cleanXP(msg.xp);conn.pid=p.pid;conns.set(p.pid,conn);
+    openFast(conn,m=>{if(m&&m.t==='in')onHostData(conn,m);});
     conn.send({t:'welcome',pid:p.pid,code:roomCode,phase});
     broadcastRoster();
     if(phase==='play'){spawn(p);conn.send({t:'start',map:mapId,target:TARGET});}
   }else if(msg.t==='in'&&conn.pid!==undefined){
     const p=players.get(conn.pid);if(!p||!Array.isArray(msg.k))return;
+    if(msg.s!==undefined){if(!Number.isFinite(msg.s)||(p.inSeq&&msg.s<=p.inSeq))return;p.inSeq=msg.s;p.inAt=performance.now();}
     const k=msg.k,i=p.input;
     i.u=k[0];i.d=k[1];i.l=k[2];i.r=k[3];i.f=k[4];i.dash=k[5];
     if(Number.isFinite(msg.a))i.a=msg.a;
@@ -1329,11 +1333,12 @@ function joinRoom(code){
 }
 function onClientData(m){
   switch(m.t){
-    case 'welcome':myPid=m.pid;roomCode=m.code;phase=m.phase==='play'?'play':'lobby';if(phase==='lobby')showLobby();break;
+    case 'welcome':netReset();openFast(hostConn,d=>{if(d&&d.t==='snap')applySnap(d);});myPid=m.pid;roomCode=m.code;phase=m.phase==='play'?'play':'lobby';if(phase==='lobby')showLobby();break;
     case 'full':cleanup(true);menuErr('That room is full (10 players max).');break;
     case 'roster':applyRoster(m);break;
     case 'start':TARGET=KILL_OPTS.includes(m.target)?m.target:15;if(m.map!==undefined)loadMap(m.map,true);enterGame();break;
     case 'snap':applySnap(m);break;
+    case 'ev':if(Array.isArray(m.e))applyEvents(m.e);break;
     case 'end':showEnd(m);break;
     case 'lobby':phase='lobby';showLobby();break;
   }
@@ -1751,7 +1756,10 @@ function tick(){
   const now=performance.now();let dt=Math.min(.05,(now-lastTick)/1000);lastTick=now;
   const me=players.get(myPid);if(me)Object.assign(me.input,localInput());
   if(now>=holdUntil)step(dt);
-  if(++tickCount%2===0){const s=makeSnap();applySnap(s);broadcast(s);}
+  if(phase!=='play')return;
+  const s=makeSnap();applySnap(s);
+  if(s.e.length){broadcast({t:'ev',e:s.e});s.e=[];}
+  if(++tickCount%2===0)sendSnapshot(s);
 }
 function localInput(){
   const k=keys;
@@ -1854,8 +1862,8 @@ function endMatch(winner){
   broadcast(m);showEnd(m);
 }
 function makeSnap(){
-  return {t:'snap',lt:Date.now(),
-    p:[...players.values()].map(p=>[p.pid,Math.round(p.x*10)/10,Math.round(p.y*10)/10,Math.round(p.angle*100)/100,Math.round(p.sh*100)/100,p.alive?1:0,p.kills,p.deaths,p.dashT>0?1:0,Math.ceil(Math.max(0,p.respawn)),Math.round(Math.max(0,p.rf||0)*10)/10,Math.round((p.dm===undefined?1:p.dm)*100)/100]),
+  return {t:'snap',q:++snapSeq,lt:Date.now(),
+    p:[...players.values()].map(p=>[p.pid,Math.round(p.x*10)/10,Math.round(p.y*10)/10,Math.round(p.angle*100)/100,Math.round(p.sh*100)/100,p.alive?1:0,p.kills,p.deaths,p.dashT>0?1:0,Math.ceil(Math.max(0,p.respawn)),Math.round(Math.max(0,p.rf||0)*10)/10,Math.round((p.dm===undefined?1:p.dm)*100)/100,p.inSeq||0,p.inAt?Math.round(performance.now()-p.inAt):0]),
     b:bullets.map(b=>[Math.round(b.x),Math.round(b.y),Math.round(b.vx),Math.round(b.vy),b.owner]),
     u:pickups.map(k=>[k.id,k.type,Math.round(k.x),Math.round(k.y)]),
     e:events.splice(0)};
@@ -1893,21 +1901,116 @@ function botThink(p,dt){
   i.f=+(d<650&&p.fireOn);
 }
 
+// ---------- low-lag networking ----------
+// Positions and inputs use a second "fast" channel that never waits to resend a lost packet (a newer one is already on its way).
+// One-off things (kills, shots, pickups, lobby, results) stay on the reliable PeerJS channel.
+function openFast(conn,onMsg){
+  const pc=conn&&conn.peerConnection;if(!pc||conn.fast)return;
+  try{
+    const ch=pc.createDataChannel('fast',{negotiated:true,id:101,ordered:false,maxRetransmits:0});
+    ch.onmessage=e=>{conn.fastOk=true;let m;try{m=JSON.parse(e.data)}catch(_){return;}onMsg(m);};   // hearing from the other side proves the path works
+    conn.fast=ch;
+  }catch(e){}
+}
+const canFast=c=>c.fast&&c.fast.readyState==='open';
+function sendSnapshot(s){
+  let txt=null;
+  for(const c of conns.values()){
+    if(!c.open)continue;
+    if(c.fastOk&&canFast(c)){if(c.fast.bufferedAmount<16000){txt=txt||JSON.stringify(s);try{c.fast.send(txt)}catch(e){}}}
+    else if(!c.dataChannel||c.dataChannel.bufferedAmount<32000)c.send(s);   // fallback; skip frames instead of queueing them up on a slow link
+  }
+}
+// client side: timing, smoothing and prediction
+const sentAt=new Map();
+let inSeq=0,inKey='',inT=0,snapQ=-1,snapSeq=0,clockS=[],clockOff=null,jitter=8,interpDelay=70,laserS=[],pred=null,ping=null,relayed=false;
+function netReset(){sentAt.clear();snapQ=-1;clockS=[];clockOff=null;jitter=8;interpDelay=70;laserS=[];pred=null;ping=null;relayed=false;inKey='';}
+function noteClock(lt){
+  const now=performance.now(),d=now-lt;
+  clockS.push(d);if(clockS.length>90)clockS.shift();
+  clockOff=Math.min(...clockS);                       // the least delayed packet gives the best estimate
+  jitter+=((d-clockOff)-jitter)*.05;
+  interpDelay+=(Math.max(45,Math.min(180,40+jitter*2.2))-interpDelay)*.05;   // buffer just enough to hide uneven arrival
+  laserS.push(lt-Date.now());if(laserS.length>90)laserS.shift();
+  laserOff=Math.max(...laserS);
+}
+// other tanks: play back between two received positions, slightly in the past, so uneven arrival doesn't show
+function interpolate(v,now){
+  const b=v.buf;if(!b||!b.length||clockOff===null)return false;
+  const t=now-clockOff-interpDelay;
+  let i=b.length-1;while(i>0&&b[i-1][0]>t)i--;
+  const q=b[i],p=b[i-1]||q,span=q[0]-p[0];
+  let f=span>0?(t-p[0])/span:1;
+  f=Math.max(0,Math.min(span>0?1+Math.min(80,Math.max(0,t-q[0]))/span:1,f));   // short guess ahead if the next packet is late
+  v.x=p[1]+(q[1]-p[1])*f;v.y=p[2]+(q[2]-p[2])*f;
+  v.a=p[3]+(((q[3]-p[3]+Math.PI*3)%(Math.PI*2))-Math.PI)*Math.min(1,f);
+  return true;
+}
+// own tank: move immediately from local controls (same rules as the host), then gently correct towards the host's answer
+function predict(v,dt){
+  if(!v.alive){pred=null;return false;}
+  if(!pred)pred={x:v.tx,y:v.ty,dashT:0,dp:0,dact:0,dh:0,dx:0,dy:0,dm:v.dm===undefined?1:v.dm,hist:[]};
+  const p=pred,i=localInput();
+  let mx=i.r-i.l,my=i.d-i.u;const len=Math.hypot(mx,my);if(len){mx/=len;my/=len;}
+  p.dashT=Math.max(0,p.dashT-dt);
+  if(i.dash&&!p.dp&&len&&p.dm>=DASH_COST-1e-6){p.dashT=DASH_TIME;p.dm=Math.max(0,p.dm-DASH_COST);p.dx=mx;p.dy=my;p.dh=0;p.dact=1;}
+  if(i.dash&&p.dact){p.dh+=dt;if(p.dh>DASH_TIME){if(p.dm>0){p.dm=Math.max(0,p.dm-DASH_DRAIN*dt);if(len){p.dx=mx;p.dy=my;}p.dashT=Math.max(p.dashT,.06);}else p.dact=0;}}
+  if(!i.dash)p.dact=0;
+  p.dp=i.dash;
+  if(!i.dash&&p.dashT<=0)p.dm=Math.min(1,p.dm+DASH_REGEN*dt);
+  for(let left=dt;left>1e-6;left-=1/60){const h=Math.min(left,1/60);
+    if(p.dashT>0)moveCircle(p,p.dx*720*h,p.dy*720*h);else if(len)moveCircle(p,mx*375*h,my*375*h);}
+  for(const [pid,o] of view){if(pid===myPid||!o.alive)continue;const dx=p.x-o.x,dy=p.y-o.y,d=Math.hypot(dx,dy);if(d<TCLR&&d>.001)moveCircle(p,dx/d*(TCLR-d)/2,dy/d*(TCLR-d)/2);}
+  const now=performance.now();p.hist.push([now,p.x,p.y]);while(p.hist.length&&now-p.hist[0][0]>2000)p.hist.shift();
+  v.x=p.x;v.y=p.y;v.a=aim;v.dash=p.dashT>0;v.dm=p.dm;
+  return true;
+}
+function reconcile(x,y,ack,age,dm){
+  const t0=sentAt.get(ack);if(t0===undefined)return;
+  const now=performance.now(),rtt=Math.max(0,now-t0-age);ping=ping===null?rtt:ping+(rtt-ping)*.08;
+  if(!pred||!pred.hist.length)return;
+  if(pred.dashT<=0&&!pred.dp)pred.dm=dm;
+  const h=pred.hist,t=t0+age;
+  let i=h.length-1;while(i>0&&h[i-1][0]>t)i--;
+  const b=h[i],a=h[i-1]||b,f=b[0]>a[0]?Math.max(0,Math.min(1,(t-a[0])/(b[0]-a[0]))):1;
+  let ex=x-(a[1]+(b[1]-a[1])*f),ey=y-(a[2]+(b[2]-a[2])*f);
+  const e=Math.hypot(ex,ey);if(e<2)return;
+  if(e>220){pred.x=x;pred.y=y;pred.hist=[];return;}   // far off (respawn, long stall): jump
+  ex*=.15;ey*=.15;pred.x+=ex;pred.y+=ey;for(const q of h){q[1]+=ex;q[2]+=ey;}
+}
+let pingT=0;
+function netHud(now){
+  const el=$('#ping');if(!el||now-pingT<500)return;pingT=now;
+  if(isHost||ping===null){el.hidden=true;return;}
+  el.hidden=false;el.textContent=`PING ${Math.round(ping)} ms${relayed?' · RELAY':''}`;
+  el.style.color=ping<100?'var(--good)':ping<200?'#ffb020':'#ff5d5d';
+  const pc=hostConn&&hostConn.peerConnection;
+  if(pc&&pc.getStats)pc.getStats().then(st=>{let pair=null;st.forEach(r=>{if(r.type==='candidate-pair'&&r.state==='succeeded'&&r.nominated)pair=r;});
+    if(pair){const l=st.get(pair.localCandidateId),r=st.get(pair.remoteCandidateId);relayed=!!((l&&l.candidateType==='relay')||(r&&r.candidateType==='relay'));}}).catch(()=>{});
+}
 // ---------- snapshots / client view ----------
 function applySnap(s){
-  snapT=performance.now();
-  if(!isHost&&s.lt)laserOff=s.lt-Date.now();   // follow the host's clock so lasers block exactly when they look lit
+  if(!isHost){
+    if(s.q!==undefined){if(s.q<=snapQ)return;snapQ=s.q;}   // late packet: a newer one was already shown
+    if(s.lt)noteClock(s.lt);                              // also keeps lasers in step with the host's clock
+  }
+  snapT=performance.now();bulletsLt=s.lt;
   const seen=new Set();
   for(const a of s.p){
-    const [pid,x,y,ang,sh,alive,k,d,dash,rt,rf,dm]=a;seen.add(pid);
+    const [pid,x,y,ang,sh,alive,k,d,dash,rt,rf,dm,ack,age]=a;seen.add(pid);
     let v=view.get(pid);
     if(!v){v={x,y,a:ang,flash:0};view.set(pid,v);}
-    if(alive&&!v.alive){v.x=x;v.y=y;}
+    if(alive&&!v.alive){v.x=x;v.y=y;v.buf=[];if(pid===myPid)pred=null;}
+    if(!isHost&&s.lt){const b=v.buf||(v.buf=[]),l=b[b.length-1];if(l&&Math.hypot(x-l[1],y-l[2])>300)b.length=0;b.push([s.lt,x,y,ang]);if(b.length>24)b.shift();
+      if(pid===myPid&&alive&&ack)reconcile(x,y,ack,age,dm);}
     v.tx=x;v.ty=y;v.ta=ang;v.sh=sh;v.alive=!!alive;v.k=k;v.d=d;v.dash=!!dash;v.rt=rt;v.rf=rf||0;v.dm=dm===undefined?1:dm;
   }
   for(const pid of [...view.keys()])if(!seen.has(pid))view.delete(pid);
   bulletsNet=s.b;pickupsNet=s.u||[];
-  for(const e of s.e){
+  applyEvents(s.e||[]);
+}
+function applyEvents(list){
+  for(const e of list){
     if(e[0]==='h'){const v=view.get(e[1]);if(v)v.flash=1;}
     else if(e[0]==='s'){
       const v=view.get(e[1]);if(v){v.sbreak=1;v.sh=0;}
@@ -2012,7 +2115,7 @@ function burst(x,y,color){for(let i=0;i<40;i++){const a=Math.random()*6.283,s=(6
 
 // ---------- game screen ----------
 function enterGame(){killXP=0;
-  phase='play';view.clear();bulletsNet=[];pickupsNet=[];particles=[];fxs.length=0;scorches.length=0;trails.length=0;$('#feed').innerHTML='';
+  phase='play';pred=null;view.clear();bulletsNet=[];pickupsNet=[];particles=[];fxs.length=0;scorches.length=0;trails.length=0;$('#feed').innerHTML='';
   show('game');gameT0=performance.now();tryLandscapeLock();resize();
   resetTouch();$('#touch').hidden=!isTouch;$('#game').classList.toggle('touch',isTouch);
   updateMapbar();
@@ -2021,9 +2124,13 @@ function enterGame(){killXP=0;
 function updateMapbar(){$('#target').textContent=`${MAPS[mapId].name} · First to ${TARGET} kills`;}
 function stopSend(){if(sendTimer){clearInterval(sendTimer);sendTimer=null;}}
 function sendInput(){
-  if(!hostConn||!hostConn.open)return;
-  const i=localInput();
-  hostConn.send({t:'in',k:[i.u,i.d,i.l,i.r,i.f,i.dash],a:Math.round(i.a*100)/100});
+  const c=hostConn;if(!c||!c.open)return;
+  const i=localInput(),k=[i.u,i.d,i.l,i.r,i.f,i.dash],key=k.map(Number).join(''),now=performance.now();
+  if(now-inT<12||(key===inKey&&now-inT<31))return;
+  inKey=key;inT=now;sentAt.set(++inSeq,now);if(sentAt.size>200)sentAt.delete(sentAt.keys().next().value);
+  const m={t:'in',s:inSeq,k,a:Math.round(i.a*100)/100};
+  if(canFast(c)){try{c.fast.send(JSON.stringify(m))}catch(e){}}
+  if(!c.fastOk&&(!c.dataChannel||c.dataChannel.bufferedAmount<8000))c.send(m);
 }
 function showEnd(m){
   phase='end';stopSend();
@@ -2204,7 +2311,7 @@ function drawTank(v,color,aimA,cx){
 let lastFrame=performance.now(),boardT=0,adaptAcc=0,adaptN=0,adaptBad=0,gameT0=0;
 function frame(now){
   requestAnimationFrame(frame);
-  const dt=Math.min(.05,(now-lastFrame)/1000);lastFrame=now;shake=Math.max(0,shake-dt*7);
+  const rdt=Math.max(0,Math.min(.15,(now-lastFrame)/1000)),dt=Math.min(.05,rdt);lastFrame=now;shake=Math.max(0,shake-dt*7);
   if(screens.game.hidden){adaptN=0;adaptAcc=0;adaptBad=0;return;}
   // frame-time watchdog: two slow 2-second windows in a row drop the canvas resolution one notch (floor 55%); it only ever goes down, so no flicker
   adaptAcc+=dt;adaptN++;
@@ -2213,8 +2320,9 @@ function frame(now){
   const k=1-Math.exp(-dt*22);
   for(const v of view.values()){
     if(v.tx===undefined)continue;
-    v.x+=(v.tx-v.x)*k;v.y+=(v.ty-v.y)*k;
-    let da=((v.ta-v.a+Math.PI*3)%(Math.PI*2))-Math.PI;v.a+=da*k;
+    if(!(!isHost&&(v===view.get(myPid)?predict(v,rdt):interpolate(v,now)))){
+      v.x+=(v.tx-v.x)*k;v.y+=(v.ty-v.y)*k;
+      let da=((v.ta-v.a+Math.PI*3)%(Math.PI*2))-Math.PI;v.a+=da*k;}
     v.flash=Math.max(0,v.flash-dt*5);v.sbreak=Math.max(0,(v.sbreak||0)-dt*2.5);
     if(v.hd===undefined){v.hd=v.a;v.px=v.x;v.py=v.y;}
     const mvx=v.x-v.px,mvy=v.y-v.py;v.px=v.x;v.py=v.y;
@@ -2244,6 +2352,7 @@ function frame(now){
       }
     }else{v.lx=undefined;v.tp=null;}
   }
+  if(!isHost&&phase==='play')sendInput();
   const me=view.get(myPid);
   updateCam(me,dt);
   mouse.x=camX+(mouseS.x-VW()/2)/scale;mouse.y=camY+(mouseS.y-VH()/2)/scale;
@@ -2274,11 +2383,13 @@ function frame(now){
     }
   }
   for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt;if(p.life<=0)particles.splice(i,1);}
+  if(particles.length>500)particles.splice(0,particles.length-500);
   updateFx(dt);
   updateMotes(dt,now);
   draw(now);
   drawMini();
   hud(me,now);
+  netHud(now);
 }
 const mini=$('#mini'),mctx=mini.getContext('2d'),miniBase=document.createElement('canvas');let miniKey='';
 function drawMini(){
@@ -2327,22 +2438,24 @@ function drawMini(){
   }
   mctx.restore();
 }
+const BSPR={},BR=8.75;   // bullet radius (3.5 * 2.5)
+function bulletSprite(c){
+  let b=BSPR[c];if(b)return b;
+  const mk=(w,h,ox,oy,paint)=>{const e=document.createElement('canvas');e.width=w*2;e.height=h*2;const g=e.getContext('2d');g.scale(2,2);g.translate(ox,oy);paint(g);return {e,w,h,ox,oy};};
+  return BSPR[c]={
+    tail:mk(52,18,51,9,g=>{const gr=g.createLinearGradient(-50,0,0,0);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,c);g.globalAlpha=.55;g.fillStyle=gr;g.beginPath();g.moveTo(-50,0);g.lineTo(0,-BR*.85);g.lineTo(0,BR*.85);g.closePath();g.fill();}),
+    glow:mk(46,46,23,23,g=>{g.fillStyle=c;g.globalAlpha=.18;g.beginPath();g.arc(0,0,BR*2.4,0,6.283);g.fill();g.globalAlpha=.45;g.beginPath();g.arc(0,0,BR*1.5,0,6.283);g.fill();}),
+    ring:mk(26,26,13,13,g=>{g.globalAlpha=.9;g.strokeStyle=c;g.lineWidth=2;g.setLineDash([7,6]);g.beginPath();g.arc(0,0,BR*1.25,0,6.283);g.stroke();}),
+    core:mk(18,18,9,9,g=>{g.fillStyle='#fff';g.beginPath();g.arc(0,0,BR*.8,0,6.283);g.fill();})};
+}
 function drawBullet(cx,x,y,ang,c,now){
-    const BR=8.75;   // bullet radius (3.5 * 2.5)
-    const pulse=1+.16*Math.sin(now/45);
-    cx.save();cx.translate(x,y);cx.rotate(ang);
-    // tapered comet trail (20px * 2.5 = 50px)
-    const TL=50,g=cx.createLinearGradient(-TL,0,0,0);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,c);
-    cx.globalAlpha=.55;cx.fillStyle=g;cx.beginPath();cx.moveTo(-TL,0);cx.lineTo(0,-BR*.85);cx.lineTo(0,BR*.85);cx.closePath();cx.fill();
-    // pulsing glow
-    cx.fillStyle=c;cx.globalAlpha=.18;cx.beginPath();cx.arc(0,0,BR*2.4*pulse,0,6.283);cx.fill();
-    cx.globalAlpha=.45;cx.beginPath();cx.arc(0,0,BR*1.5*pulse,0,6.283);cx.fill();
-    // spinning dashed ring
-    cx.save();cx.rotate(now/90);cx.globalAlpha=.9;cx.strokeStyle=c;cx.lineWidth=2;cx.setLineDash([7,6]);
-    cx.beginPath();cx.arc(0,0,BR*1.25,0,6.283);cx.stroke();cx.restore();
-    // white-hot core
-    cx.globalAlpha=1;cx.fillStyle='#fff';cx.beginPath();cx.arc(0,0,BR*.8*(1+(pulse-1)*.5),0,6.283);cx.fill();
-    cx.restore();cx.globalAlpha=1;
+  const b=bulletSprite(c),pulse=1+.16*Math.sin(now/45);
+  const put=(p,k)=>cx.drawImage(p.e,-p.ox*k,-p.oy*k,p.w*k,p.h*k);
+  cx.save();cx.translate(x,y);cx.rotate(ang);
+  put(b.tail,1);put(b.glow,pulse);
+  cx.save();cx.rotate(now/90);put(b.ring,1);cx.restore();
+  put(b.core,1+(pulse-1)*.5);
+  cx.restore();
 }
 // honeycomb of hexagon cells wrapped over a 3D hemisphere seen from above (caller has translated to the centre and clipped to the dome)
 // the lattice is laid flat in arc-length, then each vertex is projected orthographically onto the dome: cells stay hexagons at the apex and
@@ -2462,7 +2575,7 @@ function draw(now){
   drawMotes();
   for(const pk of pickupsNet)if(inView(pk[2],pk[3],100))drawPickup(pk,now);
   // bullets (extrapolated from last snapshot)
-  const el=Math.min(.1,(now-snapT)/1000);
+  const el=Math.max(0,Math.min(.15,(!isHost&&clockOff!==null&&bulletsLt?performance.now()-clockOff-bulletsLt:now-snapT)/1000));
   for(const b of bulletsNet){
     const r=roster.get(b[4]);const c=r?r.color:'#fff';
     const x=b[0]+b[2]*el,y=b[1]+b[3]*el;
@@ -2491,13 +2604,26 @@ function draw(now){
     if(pid===myPid){const rl=Math.min(1,(now-lastFire)/(RELOAD*(v.rf>0?.5:1)*1000));ctx.globalAlpha=.3+.7*rl;ctx.fillStyle='#0b0e13';ctx.fillRect(v.x-30,v.y+87,60,4);ctx.fillStyle=rl<1?'#ffb020':'#4fd8ff';ctx.fillRect(v.x-30,v.y+87,60*rl,4);ctx.globalAlpha=1;
       const dl=v.dm===undefined?1:v.dm;ctx.globalAlpha=.3+.7*dl;ctx.fillStyle='#0b0e13';ctx.fillRect(v.x-30,v.y+94,60,4);ctx.fillStyle=dl<1?'#ffb020':'#4fd8ff';ctx.fillRect(v.x-30,v.y+94,60*dl,4);
       ctx.fillStyle='#0b0e13';for(let q=1;q<10;q++)ctx.fillRect(v.x-30+q*6-.5,v.y+94,1,4);ctx.globalAlpha=1;}   // dash meter: 10 notches, one per tap
+    drawNameTag(r,v.x,v.y);
+  }
+}
+const TAGS=new Map(),TAG_W=320,TAG_H=44;
+if(document.fonts)document.fonts.ready.then(()=>TAGS.clear());
+function drawNameTag(r,x,y){
+  const rk=rankOf(r.xp||0),q=Math.max(.5,Math.min(3,Math.ceil(dpr*scale*4)/4)),key=r.name+'|'+(r.xp||0)+'|'+q,frame=rk.tier>=7?Math.floor(performance.now()/83):0;
+  let t=TAGS.get(key);
+  if(!t){if(TAGS.size>60)TAGS.clear();t={c:document.createElement('canvas'),f:-1};t.c.width=Math.ceil(TAG_W*q);t.c.height=Math.ceil(TAG_H*q);TAGS.set(key,t);}
+  if(t.f!==frame){t.f=frame;const g=t.c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,t.c.width,t.c.height);g.setTransform(q,0,0,q,0,0);paintNameTag(g,r,{x:TAG_W/2,y:112});}
+  ctx.drawImage(t.c,x-TAG_W/2,y-112,t.c.width/q,t.c.height/q);
+}
+function paintNameTag(ctx,r,v){
+  ctx.textBaseline='alphabetic';
     {const rk=rankOf(r.xp||0),lab=rk.abbr;   // name tag: name, then rank badge right after it
       ctx.font='500 12px IBM Plex Mono, monospace';const nw=ctx.measureText(r.name).width;ctx.font='600 9px IBM Plex Mono, monospace';const lw=ctx.measureText(lab).width,ex=(rk.tier===5?7:rk.tier===6?14:rk.tier>=7&&rk.tier<=9?3+14*(rk.tier-7):rk.tier>=10?3+13*(rk.tier-10):0),bw=lw+18+ex,tot=nw+7+bw,x0=v.x-tot/2,by=v.y-84;
       ctx.textAlign='left';ctx.font='500 12px IBM Plex Mono, monospace';ctx.fillStyle='#e8ecf4';ctx.fillText(r.name,x0,by);
       const bx=x0+nw+7;const tp=performance.now()/1000;if(rk.tier>=7){ctx.shadowColor=rk.c;ctx.shadowBlur=(rk.tier-5)*1.6*(.6+.4*Math.sin(tp*2.4+rk.tier));}ctx.fillStyle='#0b0e13e6';ctx.strokeStyle=rk.c;ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(bx,by-11,bw,14,7);ctx.fill();ctx.stroke();ctx.shadowBlur=0;
       ctx.fillStyle=rk.c;ctx.save();if(rk.tier<3){const n=rk.tier+1;ctx.strokeStyle=rk.c;ctx.lineWidth=1.4;ctx.lineCap='round';ctx.lineJoin='round';const y0=by-4-(n-1)*1.6;ctx.beginPath();for(let k=0;k<n;k++){const yy=y0+k*3.2;ctx.moveTo(bx+4.5,yy+1.5);ctx.lineTo(bx+8,yy-1.5);ctx.lineTo(bx+11.5,yy+1.5);}ctx.stroke();}else if(rk.tier===5||rk.tier===6){for(let k=0;k<rk.tier-3;k++){ctx.save();ctx.translate(bx+8+k*7,by-4);ctx.rotate(Math.PI/4);ctx.fillRect(-2.5,-2.5,5,5);ctx.restore();}}else if(rk.tier===4){ctx.strokeStyle=rk.c;ctx.lineWidth=1.2;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(bx+4.7,by-8.8);ctx.lineTo(bx+8,by-10.3);ctx.lineTo(bx+11.3,by-8.8);ctx.moveTo(bx+4.7,by-0.8);ctx.lineTo(bx+8,by+0.7);ctx.lineTo(bx+11.3,by-0.8);ctx.stroke();ctx.translate(bx+8,by-4.6);ctx.rotate(Math.PI/4);ctx.fillRect(-1.7,-1.7,3.4,3.4);}else if(rk.tier===3){ctx.strokeStyle=rk.c;ctx.lineWidth=1.4;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(bx+4.5,by-6.2);ctx.lineTo(bx+8,by-9.2);ctx.lineTo(bx+11.5,by-6.2);ctx.stroke();ctx.translate(bx+8,by-1.5);ctx.rotate(Math.PI/4);ctx.fillRect(-2,-2,4,4);}else if(rk.tier>=7&&rk.tier<=9){for(let s=0;s<rk.tier-6;s++){const cx=bx+9+s*14,cy=by-4;ctx.strokeStyle=rk.c;ctx.lineWidth=1;ctx.lineCap='round';ctx.beginPath();for(let k=0;k<16;k++){const a=k*Math.PI/8+tp*(s%2?-.8:.8)*(rk.tier-5)*.5,r2=k%2?4.9:6.1;ctx.moveTo(cx+Math.cos(a)*3.5,cy+Math.sin(a)*3.5);ctx.lineTo(cx+Math.cos(a)*r2,cy+Math.sin(a)*r2);}ctx.stroke();ctx.beginPath();ctx.arc(cx,cy,2.2,0,6.283);ctx.fill();}}else if(rk.tier>=10){for(let s=0;s<rk.tier-9;s++){const cx=bx+8+s*13,cy=by-3.4;ctx.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,r=(k%2?2.5:6)*(1+.15*Math.sin(tp*3.2+s*.9));ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);}ctx.closePath();ctx.fill();}}else{ctx.translate(bx+8,by-4);ctx.rotate(Math.PI/4);ctx.fillRect(-2.5,-2.5,5,5);}ctx.restore();
       ctx.font='600 9px IBM Plex Mono, monospace';ctx.fillText(lab,bx+14+ex,by-1);ctx.textAlign='center';}
-  }
 }
 function hexPath(x,y,r,rot){ctx.beginPath();for(let i=0;i<6;i++){const a=rot+i*Math.PI/3;ctx.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);}ctx.closePath();}
 // dome barrier seen from directly above: fresnel-bright rim, clear centre, wireframe parallels/meridians, glossy highlight
@@ -2560,9 +2686,9 @@ function drawShield(v,now,mine,cx){
 function hud(me,now){
   if(me){
     const rl=Math.min(1,(now-lastFire)/(RELOAD*(me.rf>0?.5:1)*1000)),ab=$('#atk');
-    ab.style.setProperty('--rf',rl.toFixed(3));ab.classList.toggle('full',rl>=1);ab.textContent=rl<1?'':'ATTACK';
+    const rfs=rl.toFixed(2);if(ab.dataset.rf!==rfs){ab.dataset.rf=rfs;ab.style.setProperty('--rf',rfs);ab.classList.toggle('full',rl>=1);ab.textContent=rl<1?'':'ATTACK';}
     {const sn=$('#sonar');if(sn){if(rl<1){if(!sonarOn){sonarOn=true;sn.style.setProperty('--cd',(RELOAD*(me.rf>0?.5:1)).toFixed(2)+'s');sn.classList.remove('ping');void sn.offsetWidth;sn.classList.add('ping');}}else sonarOn=false;}}   // sonar replays once each time the reload starts
-    {const db=$('#dashbtn'),dmv=me.dm===undefined?1:me.dm;db.style.setProperty('--dm',dmv.toFixed(3));db.classList.toggle('full',dmv>=.999);}  // full white circle shrinks to nothing as the reload finishes
+    {const db=$('#dashbtn'),dmv=me.dm===undefined?1:me.dm;const dms=dmv.toFixed(2);if(db.dataset.dm!==dms){db.dataset.dm=dms;db.style.setProperty('--dm',dms);db.classList.toggle('full',dmv>=.999);}}  // full white circle shrinks to nothing as the reload finishes
     const rs=$('#respawn');
     if(!me.alive&&me.rt!==undefined){rs.hidden=false;rs.innerHTML=`ELIMINATED<small>Respawning in ${Math.max(1,me.rt)}</small>`;}else rs.hidden=true;
   }
@@ -2573,9 +2699,10 @@ function hud(me,now){
     const rows=[...view.entries()].map(([pid,v])=>({pid,k:v.k||0,d:v.d||0,r:roster.get(pid)||{name:'?',color:'#888'}})).sort((a,b)=>b.k-a.k||a.d-b.d);
     const row=o=>`<div class="${o.pid===myPid?'me':''}"><span class="dot" style="background:${o.r.color}"></span><span>${esc(o.r.name)}${rankBadge(o.r.xp,1)}</span><span class="num">${o.k}</span><span class="num">${o.d}</span></div>`;
     const bd=$('#board');bd.classList.toggle('min',!boardOpen);bd.setAttribute('aria-expanded',boardOpen);
-    bd.innerHTML=boardOpen
+    const html=boardOpen
       ?'<h3>SCOREBOARD<span>&#9662;</span></h3><div class="hd"><span></span><span>PLAYER</span><span class="num">K</span><span class="num">D</span></div>'+rows.map(row).join('')
       :'<h3>1ST<span>&#9656;</span></h3>'+(rows.length?row(rows[0]):'');
+    if(bd._h!==html){bd._h=html;bd.innerHTML=html;}
     $('#feed').style.top=(bd.offsetTop+bd.offsetHeight+8)+'px';   // kill feed sits right under the scoreboard, whatever its height
   }
 }
