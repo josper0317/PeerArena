@@ -374,6 +374,59 @@ body{background:radial-gradient(900px 500px at 50% -10%,#1d2535 0,transparent 70
 .ldpct{font-family:var(--display);font-weight:700;font-size:clamp(28px,9vmin,52px);line-height:1;color:var(--btn);font-variant-numeric:tabular-nums}
 .ldtext{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--mute)}
 #ping{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);font-size:10px;letter-spacing:.1em;pointer-events:none;white-space:nowrap;z-index:3;text-shadow:0 1px 3px #000}
+.audiorow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#menu .audiorow button{padding:6px 4px;font-size:11px;letter-spacing:.06em;white-space:nowrap}
+[data-audio][aria-pressed="false"]{opacity:.5}
+#mapsel .corner{position:fixed;top:6px;right:6px;z-index:2;width:36px;height:36px;padding:0;font-size:18px}
+#mapsel .corner[aria-pressed="false"]{text-decoration:line-through}
+#lobby{align-items:flex-start}
+#lobby .card{margin:auto;flex:none}
+#lobby.team .card{width:min(560px,100%)}
+#teams{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+#teams .side{display:flex;flex-direction:column;gap:6px;min-width:0}
+#teams h3{margin:0;font-family:var(--display);font-size:14px;letter-spacing:.14em;color:var(--tc);border-bottom:2px solid var(--tc);padding-bottom:4px;display:flex;justify-content:space-between}
+#teams .plist li{gap:6px;padding:5px 8px;font-size:12px;min-height:32px}
+#teams .plist li .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#teams .plist li .rk{margin-left:auto;flex:none}
+#teams .plist li.open{color:var(--mute);border-style:dashed}
+#teams button{padding:8px;font-size:12px}
+@media (max-height:600px){#lobby .card{padding:12px 16px;gap:8px}#teams .plist{gap:2px}#teams .plist li{min-height:24px;padding:2px 8px}}
+#mapCount{margin:-8px 0;font-size:12px;letter-spacing:.08em;text-align:center;color:var(--mute)}
+#mapCount b{color:var(--accent)}
+#mapBots{display:flex;align-items:center;justify-content:center;gap:10px;width:100%}
+#mapBots .seg{margin:0;width:min(380px,100%)}
+#mapBots .seg button{padding:7px 0;font-size:14px}
+@media (min-height:601px){#mapsel.solo .rstack,#mapsel.solo .cards .mapcard canvas{max-height:calc(100vh - 470px)}}
+@media (max-height:600px){#mapsel .wrap{gap:8px}#mapBots .seg button{padding:4px 0}#mapsel .rstack,#mapsel .cards .mapcard canvas{max-height:max(90px,calc(100vh - 360px))}}
+#roll{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;background:rgba(9,11,15,.95)}
+#roll[hidden]{display:none}
+#roll p{margin:0;font-size:12px;letter-spacing:.2em;color:var(--mute)}
+#roll canvas{position:static;inset:auto;flex:none;width:min(560px,92vw,100vh);height:auto;border:3px solid var(--line);border-radius:14px}
+#roll b{font-family:var(--display);font-size:24px;letter-spacing:.14em;text-transform:uppercase;min-height:1.3em}
+#roll.landed canvas{border-color:var(--accent);box-shadow:0 0 34px var(--accent);animation:rollPop .45s ease-out}
+#roll.landed b{color:var(--accent)}
+@keyframes rollPop{0%{transform:scale(1)}40%{transform:scale(1.07)}100%{transform:scale(1)}}
+#lobby .codebox{flex-wrap:wrap}
+#teams .side,#teams .plist{min-width:0;grid-template-columns:minmax(0,1fr)}
+#teams .plist{display:grid;align-content:start}
+#teams .plist li{min-width:0}
+#teams .plist li .dot{flex:none}
+#teams .plist li .nm{flex:1 1 0}
+@media (max-width:520px){
+  #lobby{padding:10px}
+  #lobby .card{padding:16px 12px}
+  #lobby .codebox{padding:10px}
+  #lobby .codebox b{font-size:28px;letter-spacing:.2em}
+  #teams{gap:6px}
+  #teams .plist li{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;gap:3px 6px;min-height:48px;padding:5px 6px}
+  #teams .plist li .rk{grid-column:2;justify-self:start;margin:0}
+  #teams .plist li.open{display:flex;align-items:center}
+  #teams .row{gap:4px}
+  #teams .row button{min-width:0;padding:8px 2px}
+}
+.toasts{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5;display:flex;flex-direction:column;align-items:center;gap:4px;width:max-content;max-width:min(560px,92%);pointer-events:none;text-align:center}
+.toasts>.toast,#game>.toasts>.toast{position:static;transform:none;margin:0;padding:2px 8px;line-height:1.35}
+#game>.toasts{position:absolute;top:40px;max-width:min(520px,46%)}
 </style>
 </head>
 <body>
@@ -449,17 +502,14 @@ window.ldMover=function(box){
       <h1>PEER<span>·</span>ARENA</h1>
       <div><label for="name">Callsign</label><input id="name" maxlength="14" placeholder="Your name" autocomplete="off"></div>
       <div class="rkcard" id="myRank" aria-label="Your rank"></div>
+      <div class="audiorow"><button type="button" data-audio="music"></button><button type="button" data-audio="sfx"></button></div>
       <p class="hint keys">WASD or arrows to move. Mouse to aim, click to shoot. Shift or Space to dash. T toggles auto-target. Esc leaves a match.</p>
     </div>
     <div class="mcol">
-      <div>
-        <label id="soloLabel">Play vs computer: <span id="enemyN">4</span> enemies</label>
-        <div class="seg" id="seg" role="group" aria-labelledby="soloLabel"></div>
-      </div>
       <button id="solo" class="primary">Play solo</button>
-      <p class="hint bots">Every bot is an enemy to you and to each other, so expect them to fight among themselves too.</p>
       <div class="or">or play online</div>
       <div class="row"><button id="find" class="primary">Find match</button><button id="create">Host a room</button></div>
+      <button id="createTeam" type="button">Coop mode</button>
       <div class="or">or join a room</div>
       <div class="row"><input id="code" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" aria-label="Room code"><button id="join">Join</button></div>
       <p id="menuErr" class="err" role="alert"></p>
@@ -469,13 +519,14 @@ window.ldMover=function(box){
 
 <main id="lobby" class="screen" hidden>
   <div class="card">
-    <h2>LOBBY</h2>
+    <h2 id="lobbyTitle">LOBBY</h2>
     <div class="codebox"><b id="roomCode">-----</b><button id="copyCode" type="button">Copy link</button></div>
     <div>
       <label>Players <span id="pcount"></span></label>
       <div class="meter" id="meter" style="margin-top:6px"></div>
     </div>
     <ul class="plist" id="plist"></ul>
+    <div id="teams" hidden></div>
     <p class="hint" id="lobbyHint"></p>
     <div class="row" id="hostBtns">
       <button id="bots" type="button">Fill with bots</button>
@@ -486,14 +537,20 @@ window.ldMover=function(box){
 </main>
 
 <main id="mapsel" class="screen" hidden>
+  <button type="button" class="corner" data-audio="music"></button>
   <div class="wrap">
     <h2>CHOOSE A MAP</h2>
+    <p id="mapCount" aria-live="polite"></p>
     <div class="carousel">
       <button class="cnav" id="mapPrev" type="button" aria-label="Previous map">&#8249;</button>
       <div class="cview"><div class="cards" id="mapCards"></div></div>
       <button class="cnav" id="mapNext" type="button" aria-label="Next map">&#8250;</button>
     </div>
     <div class="dots" id="mapDots"></div>
+    <div id="mapBots" hidden>
+      <label id="mapBotsLabel">Enemies</label>
+      <div class="seg" id="mapSeg" role="group" aria-labelledby="mapBotsLabel"></div>
+    </div>
     <div class="mapctl">
       <div class="kills" id="killSeg" role="group" aria-labelledby="killLabel">
         <label id="killLabel">Kills to win</label>
@@ -593,7 +650,90 @@ function audioInit(){
   if(AC.state==='suspended')AC.resume();
 }
 ['pointerdown','keydown','touchstart'].forEach(t=>addEventListener(t,audioInit,{passive:true}));
-addEventListener('keydown',e=>{if(e.key==='m'||e.key==='M'){if(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;sfxMuted=!sfxMuted;}});
+addEventListener('keydown',e=>{if(e.key==='m'||e.key==='M'){if(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;const off=!(sfxMuted&&!musicOn);setAudioPref(!off,off);}});   // M: everything off / on
+// ---------- menu music and button sounds (original, synthesized) ----------
+let musicOn=true;
+try{musicOn=localStorage.getItem('pa-music')!=='0';sfxMuted=localStorage.getItem('pa-sfx')==='0';}catch(e){}
+function setAudioPref(music,muted){
+  musicOn=music;sfxMuted=muted;
+  try{localStorage.setItem('pa-music',music?'1':'0');localStorage.setItem('pa-sfx',muted?'0':'1');}catch(e){}
+  paintAudioButtons();
+}
+function paintAudioButtons(){
+  for(const b of document.querySelectorAll('[data-audio]')){
+    const music=b.dataset.audio==='music',on=music?musicOn:!sfxMuted;
+    b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',(music?'Music ':'Sound effects ')+(on?'on':'off'));
+    b.textContent=b.classList.contains('corner')?'♫':(music?'♫ Music ':'Sounds ')+(on?'on':'off');
+  }
+}
+// one note: oscillator -> optional lowpass -> volume envelope
+function tone(out,type,f,t,dur,vol,opt){
+  opt=opt||{};const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+  if(opt.to)o.frequency.exponentialRampToValueAtTime(opt.to,t+dur);
+  if(opt.detune)o.detune.value=opt.detune;
+  const a=opt.attack||.008;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  let n=o;if(opt.lp){const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=opt.lp;o.connect(fl);n=fl;}
+  n.connect(g);g.connect(out);if(opt.send)g.connect(opt.send);o.start(t);o.stop(t+dur+.03);
+}
+function hiss(out,t,dur,vol,type,f,to){
+  const n=AC.createBufferSource();n.buffer=noiseBuf;const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.setValueAtTime(f,t);if(to)fl.frequency.exponentialRampToValueAtTime(to,t+dur);
+  const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);n.connect(fl);fl.connect(g);g.connect(out);n.start(t,Math.random()*.2);n.stop(t+dur+.02);
+}
+function sfxUI(kind){
+  if(!AC||sfxMuted)return;
+  const t=AC.currentTime+.005,g=AC.createGain();g.gain.value=.3;g.connect(AC.destination);
+  if(kind==='go'){tone(g,'square',330,t,.1,.35,{lp:2600});tone(g,'square',494,t+.07,.1,.35,{lp:3000});tone(g,'triangle',660,t+.14,.28,.8);tone(g,'sine',150,t,.22,1,{to:45});hiss(g,t,.18,.25,'highpass',3000);}
+  else if(kind==='back'){tone(g,'triangle',520,t,.09,.7);tone(g,'triangle',330,t+.07,.16,.7);}
+  else if(kind==='pick'){tone(g,'sine',1050,t,.07,.7);tone(g,'sine',1570,t+.045,.09,.45);}
+  else if(kind==='slide'){hiss(g,t,.2,.7,'bandpass',500,3200);tone(g,'sine',380,t,.12,.35,{to:760});}
+  else{tone(g,'square',760,t,.05,.3,{to:480,lp:2800});hiss(g,t,.025,.4,'highpass',4000);}   // plain tap
+}
+// background loop: 8 bars (Am F C G), pad + bass + echoing arpeggio, a lead in the second half; drums join on the map screen
+const STEP=60/96/4,hz=m=>440*Math.pow(2,(m-69)/12);
+const CHORDS=[[57,60,64],[53,57,60],[55,60,64],[55,59,62]],ROOTS=[33,29,36,31];
+const LEAD={64:76,70:74,72:72,78:69,80:72,86:69,88:77,94:76,96:79,102:76,104:72,110:74,112:74,118:71,120:67,124:71};
+function musicStep(bus,echo,step,t,drums){
+  const bar=(step>>4)%4,s=step%16,ch=CHORDS[bar];
+  if(s===0)for(const m of ch)for(const d of [-8,8])tone(bus,'sawtooth',hz(m),t,STEP*17,.045,{detune:d,lp:900,attack:.5});
+  if([0,3,6,8,11,14].includes(s))tone(bus,'triangle',hz(ROOTS[bar]+(s===14?12:0)),t,STEP*2.6,.42);
+  if(s%2===0){const m=ch[[0,1,2,1,0,2,1,2][s/2]]+(s>=8?24:12);tone(bus,'square',hz(m),t,STEP*1.6,.05,{lp:2200,send:echo});}
+  if(LEAD[step%128])tone(bus,'sine',hz(LEAD[step%128]),t,STEP*5,.16,{attack:.04,send:echo});
+  if(drums){
+    if(s===0||s===8||s===10)tone(bus,'sine',130,t,.17,.7,{to:42});
+    if(s===4||s===12){hiss(bus,t,.13,.22,'bandpass',1900);tone(bus,'triangle',190,t,.08,.2);}
+    if(s%2===0)hiss(bus,t,s%4===2?.06:.03,s%4===2?.14:.08,'highpass',7500);
+  }
+}
+function musicBus(){
+  const bus=AC.createGain(),echo=AC.createDelay(1),fb=AC.createGain(),wet=AC.createGain();
+  echo.delayTime.value=STEP*3;fb.gain.value=.34;wet.gain.value=.5;echo.connect(fb);fb.connect(echo);echo.connect(wet);wet.connect(bus);bus.connect(AC.destination);
+  return {bus,echo};
+}
+let mus=null,musStep=0,musAt=0;
+function musicTick(){
+  const menu=document.getElementById('menu'),maps=document.getElementById('mapsel');if(!menu||!maps)return;
+  const want=musicOn&&AC&&AC.state==='running'&&!document.hidden&&(!menu.hidden||!maps.hidden);
+  if(!want){
+    if(mus){const m=mus;mus=null;m.bus.gain.setTargetAtTime(0,AC.currentTime,.12);setTimeout(()=>m.bus.disconnect(),900);}   // fade out
+    return;
+  }
+  if(!mus){mus=musicBus();mus.bus.gain.setValueAtTime(.0001,AC.currentTime);mus.bus.gain.exponentialRampToValueAtTime(.55,AC.currentTime+1);musStep=0;musAt=AC.currentTime+.06;}
+  if(musAt<AC.currentTime)musAt=AC.currentTime+.05;   // after a stall, carry on from now instead of rushing to catch up
+  while(musAt<AC.currentTime+.35){musicStep(mus.bus,mus.echo,musStep,musAt,!maps.hidden);musStep=(musStep+1)%128;musAt+=STEP;}
+}
+setInterval(musicTick,60);
+document.addEventListener('visibilitychange',musicTick);
+// button sounds on the main menu, map screen and the panels opened from the menu
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('#menu button,#menu .rkcard,#mapsel button,#hist button,#rankList button,[data-audio]');
+  if(!b)return;audioInit();
+  if(b.matches('#mapPrev,#mapNext'))return;                                   // the carousel plays its own slide sound
+  if(b.matches('.mapcard')){if(b.classList.contains('cur'))sfxUI('go');return;}
+  sfxUI(b.matches('#solo,#find,#create,#join,#mapPlay')?'go':b.matches('#mapBack,#histBack,#rkClose')?'back':b.matches('#mapSeg button,#killBtns button')?'pick':'tap');
+},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-audio]');if(!b)return;
+  if(b.dataset.audio==='music')setAudioPref(!musicOn,sfxMuted);else{setAudioPref(musicOn,!sfxMuted);sfxUI('pick');}});
+paintAudioButtons();
 function sfxShot(vol){
   if(!AC||sfxMuted||AC.state!=='running'||vol<=.02)return;
   const t=AC.currentTime,out=AC.createGain();out.gain.value=vol*.7;
@@ -981,9 +1121,50 @@ loadMap(0);   // start on bare ground; the host picks a map in-game
 const CODE_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 // ---------- shared state ----------
+const TEAM_SIZE=5,TEAM_NAMES=['Red','Blue'],TEAM_HEX=['#ff5d5d','#4db8ff'];
+
+let teamMode=false,teamScore=[0,0];
+const teamCount=(list,t)=>[...list].filter(p=>p.team===t).length;
+const teamsReady=it=>{const list=[...it],a=teamCount(list,0);return a>0&&a===teamCount(list,1);};
+const isMate=pid=>{if(!teamMode||pid===myPid)return false;const a=roster.get(pid),b=roster.get(myPid);return !!(a&&b&&a.team===b.team);};
+function setTeam(p,t){   // move a player to side t; the whole side shares one tank colour
+  p.team=t;p.color=TEAM_HEX[t];
+}
+const sideBot=t=>[...players.values()].filter(p=>p.bot&&p.team===t).pop();
+function addSideBot(t){
+  if(teamCount(players.values(),t)>=TEAM_SIZE)return false;
+  const p=addPlayer(botName(),true);if(!p)return false;setTeam(p,t);return true;
+}
+function switchTeam(p,t){
+  if(!teamMode||phase!=='lobby'||!p||(t!==0&&t!==1)||p.team===t)return;
+  const bot=sideBot(t),from=p.team;
+  if(!bot&&teamCount(players.values(),t)>=TEAM_SIZE)return;
+  setTeam(p,t);if(bot)setTeam(bot,from);broadcastRoster();
+}
 let peer=null,hostConn=null,isHost=false,myPid=-1,roomCode='',phase='menu';
 let mmToken=0;             // bumped on cleanup; cancels an in-flight match search
-const MM_SLOTS=6,MM_CODE=i=>'PUB0'+(i+1);   // public lobby codes PUB01..PUB06 (random room codes never contain 0 or 1, so no clash)
+const SEARCH_MS=20000,DUEL_KILLS=10;
+let duel=false,searchEnd=0,searchTimer=null;
+const searchLeft=()=>Math.max(0,Math.ceil((searchEnd-Date.now())/1000));
+const randomMap=()=>Math.random()*MAPS.length|0;
+function stopSearch(){clearInterval(searchTimer);searchTimer=null;}
+function startSearchClock(){   // one 20 s clock for the whole search; when it runs out we play a bot instead
+  stopSearch();
+  searchTimer=setInterval(()=>{
+    if(Date.now()>=searchEnd){playDuelBot();return;}
+    $('#find').textContent='Searching…';
+    if(duel&&phase==='lobby')renderLobby();
+  },250);
+}
+function playDuelBot(){
+  cleanup(true);   // leaves the public slot free for other searchers
+  duel=true;solo=true;isHost=true;
+  const me=addPlayer(myName(),false);myPid=me.pid;me.xp=myXP();
+  addPlayer(botName(),true);broadcastRoster();
+  phase='lobby';
+  const r=randomMap(),tok=mmToken;rollMap(r,()=>{if(tok===mmToken)startMatch(r);});
+}
+const MM_SLOTS=6,MM_CODE=i=>'DUO0'+(i+1);   // public lobby codes PUB01..PUB06 (random room codes never contain 0 or 1, so no clash)
 const players=new Map();   // host only: pid -> sim player
 const conns=new Map();     // host only: pid -> DataConnection
 const roster=new Map();    // everyone: pid -> {name,color,bot}
@@ -1016,7 +1197,12 @@ function transition(){
   trT=setTimeout(finish,2500);                 // fallback
 }
 function show(name){const changed=screens[name].hidden;for(const k in screens)screens[k].hidden=(k!==name);$('#end').hidden=true;$('#hist').hidden=true;if(changed)transition();}
-function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;const g=$('#game');(g&&!g.hidden?g:document.body).appendChild(t);setTimeout(()=>t.remove(),2600);}   // inside #game so it rotates with the landscape layer
+function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;const g=$('#game'),host=g&&!g.hidden?g:document.body;
+  let box=[...host.children].find(c=>c.className==='toasts');
+  if(!box){box=document.createElement('div');box.className='toasts';box.setAttribute('role','status');host.appendChild(box);}
+  for(const old of box.children)if(old.textContent===msg){old.remove();break;}   // a repeat replaces its earlier copy
+  box.appendChild(t);while(box.children.length>3)box.firstChild.remove();
+  setTimeout(()=>t.remove(),2600);}   // inside #game so it rotates with the landscape layer
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const cleanName=s=>(String(s||'').replace(/[^\w \-.]/g,'').trim().slice(0,14))||'Player';
 
@@ -1072,7 +1258,7 @@ function closeHistory(){if($('#hist').hidden)return;transition();$('#hist').hidd
 let killXP=0;   // rank bonus collected this match
 function awardXP(m){
   const me=m.scores.find(x=>x.pid===myPid);if(!me)return;
-  const net=Math.max(1,me.k-me.d),pvp=m.scores.length>1&&m.scores.every(x=>{const q=roster.get(x.pid);return q&&!q.bot;}),gain=net*10+(pvp?20:0)+killXP;killXP=0;   // (kills - deaths) x 10, and if deaths exceed kills the factor is 1
+  const net=Math.max(1,me.k-me.d),pvp=duel||m.scores.length>1&&m.scores.every(x=>{const q=roster.get(x.pid);return q&&!q.bot;}),gain=(net*10+(pvp?20:0)+killXP)*(duel?2:1);killXP=0;   // (kills - deaths) x 10, and if deaths exceed kills the factor is 1
   const before=rankOf(myXP()),nx=myXP()+gain;try{localStorage.setItem('pa-xp',nx);}catch(e){}
   const kd=myKD();kd.k+=me.k;kd.d+=me.d;try{localStorage.setItem('pa-kd',JSON.stringify(kd));}catch(e){}
   const after=rankOf(nx),mp=players.get(myPid);if(mp)mp.xp=nx;
@@ -1081,7 +1267,7 @@ function awardXP(m){
   if(hostConn&&hostConn.open)try{hostConn.send({t:'xp',xp:nx});}catch(e){}
   const up=after.tier>before.tier;
   $('#endRank').hidden=false;
-  $('#endRank').innerHTML=`<div class="top" style="display:flex;justify-content:space-between;align-items:center"><span><b>+${gain} XP</b> &nbsp;${me.k} K − ${me.d} D · K/D ${kdRatio(me.k,me.d)} · ${kdPct(me.k,me.d)}</span>${rankBadge(nx)}</div><div class="rkbar" style="--rc:${after.c}"><i style="width:${Math.round(after.pct*100)}%"></i></div><div class="top" style="font-size:10px;letter-spacing:.1em">LIFETIME</div>${kdGrid(kd)}${up?`<span style="color:${after.c}"><b>RANK UP!</b> You reached ${after.label}</span>`:''}`;
+  $('#endRank').innerHTML=`<div class="top" style="display:flex;justify-content:space-between;align-items:center"><span><b>+${gain} XP${duel?' (x2)':''}</b> &nbsp;${me.k} K − ${me.d} D · K/D ${kdRatio(me.k,me.d)} · ${kdPct(me.k,me.d)}</span>${rankBadge(nx)}</div><div class="rkbar" style="--rc:${after.c}"><i style="width:${Math.round(after.pct*100)}%"></i></div><div class="top" style="font-size:10px;letter-spacing:.1em">LIFETIME</div>${kdGrid(kd)}${up?`<span style="color:${after.c}"><b>RANK UP!</b> You reached ${after.label}</span>`:''}`;
   renderMyRank();
 }
 
@@ -1115,14 +1301,8 @@ function menuErr(m){$('#menuErr').textContent=m||'';}
 let enemies=+(localStorage.getItem('pa-enemies')||4);
 if(!(enemies>=1&&enemies<=9))enemies=4;
 function renderSeg(){
-  $('#enemyN').textContent=enemies;
-  $('#seg').innerHTML=Array.from({length:9},(_,i)=>`<button type="button" data-n="${i+1}" aria-pressed="${i+1===enemies}" aria-label="${i+1} enemies">${i+1}</button>`).join('');
+  $('#mapSeg').innerHTML=Array.from({length:9},(_,i)=>`<button type="button" data-n="${i+1}" aria-pressed="${i+1===enemies}" aria-label="${i+1} enemies">${i+1}</button>`).join('');
 }
-$('#seg').addEventListener('click',e=>{
-  const b=e.target.closest('button[data-n]');if(!b)return;
-  enemies=+b.dataset.n;try{localStorage.setItem('pa-enemies',enemies)}catch(err){}
-  renderSeg();
-});
 renderSeg();
 // safety net: if the menu is still taller or wider than the screen, shrink it to fit
 function fitMenu(){
@@ -1156,24 +1336,26 @@ function startSolo(){
   cleanup(false);
   isHost=true;solo=true;roomCode='';
   const me=addPlayer(myName(),false);myPid=me.pid;me.xp=myXP();
-  for(let i=1;i<=enemies;i++)addPlayer('Bot '+i,true);
+  for(let i=1;i<=enemies;i++)addPlayer(botName(),true);
   phase='lobby';broadcastRoster();showMapSelect();
 }
 $('#create').onclick=()=>{menuErr('');createRoom(0);};
+$('#createTeam').onclick=()=>{menuErr('');createRoom(0,undefined,true);};
 $('#join').onclick=()=>{menuErr('');joinRoom($('#code').value.trim().toUpperCase());};
 $('#code').addEventListener('keydown',e=>{if(e.key==='Enter')$('#join').click();});
 
 // ---------- host: room + networking ----------
 function randCode(){let s='';for(let i=0;i<5;i++)s+=CODE_CHARS[Math.random()*CODE_CHARS.length|0];return s;}
-function createRoom(attempt,fixed){
+function createRoom(attempt,fixed,team){
   cleanup(true);
-  isHost=true;roomCode=fixed||randCode();
+  isHost=true;roomCode=fixed||randCode();teamMode=!!team;
+  if(fixed){duel=true;startSearchClock();}
   $('#create').disabled=true;
   if(!peerReady()){$('#create').disabled=false;menuErr('PeerJS failed to load (blocked or offline). Reload the page.');return;}
   peer=new Peer(PREFIX+roomCode,PEER_OPTS);
   peer.on('open',()=>{
     $('#create').disabled=false;
-    const me=addPlayer(myName(),false);myPid=me.pid;me.xp=myXP();
+    const me=addPlayer(myName(),false);myPid=me.pid;me.xp=myXP();if(teamMode)setTeam(me,0);
     phase='lobby';broadcastRoster();showLobby();
   });
   peer.on('connection',conn=>{
@@ -1184,20 +1366,21 @@ function createRoom(attempt,fixed){
   peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
   peer.on('error',err=>{
     if(err.type==='unavailable-id'&&fixed){if(attempt<3)findMatch(attempt+1);else{cleanup(true);menuErr('Could not set up a match. Try again.');}return;}
-    if(err.type==='unavailable-id'&&attempt<4){createRoom(attempt+1);return;}
+    if(err.type==='unavailable-id'&&attempt<4){createRoom(attempt+1,undefined,team);return;}
     $('#create').disabled=false;
     if(!roomCode||phase==='menu'){cleanup(true);menuErr(netErrText(err));}else toast('Network issue: '+err.type);
   });
 }
 $('#find').onclick=()=>findMatch(0);
-// Matchmaking without a server: public lobbies live at fixed peer IDs. Probe all of them at once
+// Matchmaking without a server: public 1 v 1 rooms live at fixed peer IDs. Probe all of them at once
 // (the signaling server takes ~5s to report an empty ID, so probing one by one is far too slow),
 // join the first open lobby in order, or host the first free slot so the next searcher finds it.
 function findMatch(retry){
   menuErr('');cleanup(true);
+  if(!retry)searchEnd=Date.now()+SEARCH_MS;
   if(!peerReady()){menuErr('PeerJS failed to load (blocked or offline). Reload the page.');return;}
   const tok=mmToken,btn=$('#find');
-  btn.disabled=true;btn.textContent='Searching…';$('#create').disabled=true;$('#join').disabled=true;
+  btn.disabled=true;btn.textContent='Searching…';startSearchClock();$('#create').disabled=true;$('#join').disabled=true;
   const fail=m=>{if(tok!==mmToken)return;cleanup(true);menuErr(m);};
   const p=peer=new Peer(undefined,PEER_OPTS);
   const pending=new Map();   // peer id -> function that settles that probe as 'none'
@@ -1241,7 +1424,7 @@ function findMatch(retry){
       });
       conn.on('close',()=>{
         if(!done)finish('none');
-        else if(hostConn===conn&&phase!=='menu'){cleanup(true);menuErr('The host left the room.');}
+        else if(hostConn===conn&&phase!=='menu'&&!(duel&&phase==='end')){cleanup(true);menuErr('The host left the room.');}
       });
       conn.send({t:'hello',name:myName(),xp:myXP()});
     });
@@ -1269,10 +1452,39 @@ function netErrText(err){
   if(['network','server-error','socket-error','socket-closed'].includes(err.type))return 'Cannot reach the PeerJS server. Check your connection.';
   return 'Connection error: '+err.type;
 }
+// ---------- bot ranks ----------
+// Bots are ranked within BOT_SPAN tiers of the host (3 below to 3 above, clipped at Recruit and Commander General). Their rank decides how well they fight.
+const BOT_SPAN=3;
+function botRange(){const t=rankOf(myXP()).tier;return [Math.max(0,t-BOT_SPAN),Math.min(RANK_TIERS.length-1,t+BOT_SPAN)];}
+function botXP(){
+  const [lo,hi]=botRange(),used={};
+  for(let t=lo;t<=hi;t++)used[t]=0;
+  for(const p of players.values())if(p.bot){const t=rankOf(p.xp).tier;if(t in used)used[t]++;}
+  const least=Math.min(...Object.values(used)),open=Object.keys(used).filter(t=>used[t]===least).map(Number);   // spread bots across the range before repeating a rank
+  const ti=open[Math.random()*open.length|0],min=RANK_TIERS[ti].min,next=RANK_TIERS[ti+1];
+  return cleanXP(min+Math.random()*(next?(next.min-min)*.9:5000));
+}
+function refreshBotRanks(){   // before each match: if the host has ranked up (or down), move bots that fell outside the range
+  const [lo,hi]=botRange();
+  for(const p of players.values())if(p.bot){const t=rankOf(p.xp).tier;if(t<lo||t>hi){p.xp=-1;p.bot=false;const x=botXP();p.bot=true;p.xp=x;}}
+}
+const botSkill=p=>rankOf(p.xp).tier/(RANK_TIERS.length-1);   // 0 = Recruit ... 1 = Commander General
+// bot name library: add or remove names freely (keep each one short so the name tag stays tidy)
+const BOT_NAMES=[
+  'Miguel','Andrea','Joshua','Bea','Paolo','Jasmine','Carlo','Nicole','Renz','Angel','Mark','Trisha','JM','Kyla','Jerome','Althea',
+  'Vince','Mika','Ralph','Janella','Kenji','Aira','Dwayne','Czarina','Alex','Sam','Jordan','Chloe','Ethan','Maya','Lucas','Sofia',
+  'Noah','Zara','Liam','Nina','Marco','Lea','Ryan','Ella','Kuya Jun','Bossing','Lodi','Petmalu','Tisoy','Bunso','Idol Rey','Ate Joy',
+  'Shadow','Viper','Ghost','Blaze','Raven','Nova','Frost','Rogue','Hunter','Phoenix','Titan','Comet','Zephyr','Onyx','Falcon','Jinx',
+  'xKairo','NoobSlayer','TankBoi','SirBoom','PotatoAim','LagKing','Sneaky','OneShot','Kape','Siomai','Mango','Pandesal'];
+function botName(){   // a random name nobody in the room is using
+  const used=new Set([...players.values()].map(p=>String(p.name).toLowerCase()));
+  const free=BOT_NAMES.filter(n=>!used.has(n.toLowerCase()));
+  return free.length?free[Math.random()*free.length|0]:'Rookie '+(players.size+1);
+}
 function addPlayer(name,bot){
   let pid=-1;for(let i=0;i<MAXP;i++)if(!players.has(i)){pid=i;break;}
   if(pid<0)return null;
-  const p={pid,name,bot,xp:bot?Math.floor(Math.random()*Math.random()*20000):0,color:COLORS[pid],x:0,y:0,angle:0,hp:100,sh:1,alive:false,respawn:0,kills:0,deaths:0,
+  const p={pid,name,bot,xp:bot?botXP():0,color:COLORS[pid],x:0,y:0,angle:0,hp:100,sh:1,alive:false,respawn:0,kills:0,deaths:0,
     cd:0,dashCd:0,dashT:0,dm:1,dp:0,dact:0,dh:0,dx:0,dy:0,input:{u:0,d:0,l:0,r:0,f:0,dash:0,a:0},
     think:0,target:null,strafe:1,err:0,fireOn:true,lx:0,ly:0};
   players.set(pid,p);return p;
@@ -1280,15 +1492,31 @@ function addPlayer(name,bot){
 function onHostData(conn,msg){
   if(!msg||typeof msg!=='object')return;
   if(msg.t==='xp'){if(conn.pid===undefined)return;const q=players.get(conn.pid);if(q){q.xp=cleanXP(msg.xp);broadcastRoster();}return;}
+  if(msg.t==='team'){if(conn.pid!==undefined)switchTeam(players.get(conn.pid),msg.team);return;}
   if(msg.t==='hello'){
     if(conn.pid!==undefined)return;
+    if(teamMode&&phase==='play'){conn.send({t:'full',why:'playing'});setTimeout(()=>conn.close(),300);return;}   // joining mid-match would unbalance the sides
+    if(duel&&(phase!=='lobby'||players.size>=2)){conn.send({t:'full'});setTimeout(()=>conn.close(),300);return;}
+    let side=0;
+    if(teamMode){
+      const people=t=>[...players.values()].filter(q=>!q.bot&&q.team===t).length;
+      side=people(0)<=people(1)?0:1;
+      if(people(side)>=TEAM_SIZE)side=1-side;
+      const bot=sideBot(side);if(bot)players.delete(bot.pid);
+    }
     const p=players.size<MAXP?addPlayer(cleanName(msg.name),false):null;
     if(!p){conn.send({t:'full'});setTimeout(()=>conn.close(),300);return;}
-    p.xp=cleanXP(msg.xp);conn.pid=p.pid;conns.set(p.pid,conn);
+    p.xp=cleanXP(msg.xp);if(teamMode)setTeam(p,side);conn.pid=p.pid;conns.set(p.pid,conn);
     openFast(conn,m=>{if(m&&m.t==='in')onHostData(conn,m);});
     conn.send({t:'welcome',pid:p.pid,code:roomCode,phase});
     broadcastRoster();
     if(phase==='play'){spawn(p);conn.send({t:'start',map:mapId,target:TARGET});}
+    if(duel){
+      stopSearch();const tok=mmToken;
+      setTimeout(()=>{if(tok!==mmToken||phase!=='lobby')return;if(players.size!==2){findMatch(0);return;}
+        const r=randomMap();broadcast({t:'roll',map:r});
+        rollMap(r,()=>{if(tok!==mmToken)return;if(players.size===2)startMatch(r);else findMatch(0);});},600);
+    }
   }else if(msg.t==='in'&&conn.pid!==undefined){
     const p=players.get(conn.pid);if(!p||!Array.isArray(msg.k))return;
     if(msg.s!==undefined){if(!Number.isFinite(msg.s)||(p.inSeq&&msg.s<=p.inSeq))return;p.inSeq=msg.s;p.inAt=performance.now();}
@@ -1301,8 +1529,10 @@ function dropConn(conn){
   if(conn.pid===undefined)return;
   const pid=conn.pid;conn.pid=undefined;conns.delete(pid);players.delete(pid);
   broadcastRoster();
+  if(duel&&phase==='play'&&players.size===1){endMatch([...players.values()][0]);return;}
+  if(teamMode&&phase==='play')for(const t of [0,1])if(!teamCount(players.values(),t)&&players.size){endMatch([...players.values()][0]);break;}   // a whole side left
 }
-function rosterMsg(){return {t:'roster',list:[...players.values()].map(p=>({pid:p.pid,name:p.name,color:p.color,bot:p.bot,xp:p.xp||0})),host:myPid};}
+function rosterMsg(){return {t:'roster',duel,team:teamMode,list:[...players.values()].map(p=>({pid:p.pid,name:p.name,color:p.color,bot:p.bot,xp:p.xp||0,team:p.team})),host:myPid};}
 function broadcastRoster(){
   const m=rosterMsg();applyRoster(m);
   for(const c of conns.values())if(c.open)c.send(m);
@@ -1334,22 +1564,24 @@ function joinRoom(code){
 function onClientData(m){
   switch(m.t){
     case 'welcome':netReset();openFast(hostConn,d=>{if(d&&d.t==='snap')applySnap(d);});myPid=m.pid;roomCode=m.code;phase=m.phase==='play'?'play':'lobby';if(phase==='lobby')showLobby();break;
-    case 'full':cleanup(true);menuErr('That room is full (10 players max).');break;
+    case 'full':cleanup(true);menuErr(m.why==='playing'?'That coop match is already running. Join once it ends.':'That room is full (10 players max).');break;
     case 'roster':applyRoster(m);break;
-    case 'start':TARGET=KILL_OPTS.includes(m.target)?m.target:15;if(m.map!==undefined)loadMap(m.map,true);enterGame();break;
+    case 'start':TARGET=KILL_OPTS.includes(m.target)||TEAM_KILLS.includes(m.target)?m.target:15;if(m.map!==undefined)loadMap(m.map,true);enterGame();break;
     case 'snap':applySnap(m);break;
     case 'ev':if(Array.isArray(m.e))applyEvents(m.e);break;
     case 'end':showEnd(m);break;
     case 'lobby':phase='lobby';showLobby();break;
+    case 'roll':if(MAPS[m.map]){stopSearch();rollMap(m.map);}break;
   }
 }
 
 // ---------- roster / lobby ----------
 let hostPid=-1;
 function applyRoster(m){
-  hostPid=m.host;
+  hostPid=m.host;teamMode=!!m.team;duel=!!m.duel;
   roster.clear();for(const r of m.list)roster.set(r.pid,r);
   if(phase==='lobby')renderLobby();
+  if(!screens.mapsel.hidden)renderMapCount();
 }
 function showLobby(){
   phase='lobby';stopTicker();stopSend();show('lobby');
@@ -1359,9 +1591,19 @@ function showLobby(){
 }
 function renderLobby(){
   const list=[...roster.values()].sort((a,b)=>a.pid-b.pid),n=list.length;
+  $('#lobby').classList.toggle('team',teamMode);$('#lobbyTitle').textContent=teamMode?'COOP MODE LOBBY':'LOBBY';
+  $('#plist').hidden=$('#meter').hidden=teamMode;$('#teams').hidden=!teamMode;$('#bots').hidden=false;
   $('#pcount').textContent=`${n} / ${MAXP}`;
   $('#meter').innerHTML=Array.from({length:MAXP},(_,i)=>`<i class="${i<n?'on':''} ${i===MINP-1?'min':''}"></i>`).join('');
   $('#plist').innerHTML=list.map(r=>`<li><span class="dot" style="background:${r.color}"></span>${esc(r.name)}${rankBadge(r.xp)}${r.pid===myPid?' (you)':''}<span class="tag">${r.bot?'bot':(r.pid===hostPid?'host':'')}</span></li>`).join('');
+  $('#copyCode').parentElement.hidden=duel;
+  if(duel){
+    $('#lobbyTitle').textContent='FINDING MATCH';$('#meter').hidden=true;$('#hostBtns').hidden=true;$('#pcount').textContent=`${n} / 2`;
+    $('#lobbyHint').textContent=n<2&&searchTimer?'Looking for an opponent…':'Opponent found. Starting…';
+    return;
+  }
+  if(teamMode){renderTeams(list);return;}
+  $('#start').textContent='Start match';
   if(isHost){
     $('#start').disabled=n<MINP;
     $('#bots').disabled=n>=MINP;
@@ -1370,6 +1612,25 @@ function renderLobby(){
     $('#lobbyHint').textContent='Waiting for the host to start the match.';
   }
 }
+function renderTeams(list){
+  const mine=roster.get(myPid),a=teamCount(list,0),b=teamCount(list,1),ok=teamsReady(list);
+  $('#teams').innerHTML=[0,1].map(t=>{
+    const side=list.filter(r=>r.team===t),here=mine&&mine.team===t,bots=side.filter(r=>r.bot).length,full=side.length>=TEAM_SIZE&&!bots;
+    const rows=side.map(r=>`<li><span class="dot" style="background:${r.color}"></span><span class="nm">${esc(r.name)}${r.pid===myPid?' (you)':r.pid===hostPid?' (host)':r.bot?' · bot':''}</span>${rankBadge(r.xp,true)}</li>`).join('')+'<li class="open">Open slot</li>'.repeat(Math.max(0,TEAM_SIZE-side.length));
+    return `<div class="side" style="--tc:${TEAM_HEX[t]}"><h3><span>${TEAM_NAMES[t].toUpperCase()}</span><span>${side.length}/${TEAM_SIZE}</span></h3><ul class="plist">${rows}</ul><button type="button" data-team="${t}" ${here||full?'disabled':''}>${here?'Your side':full?'Full':'Join '+TEAM_NAMES[t]}</button>${isHost?`<div class="row"><button type="button" data-addbot="${t}" ${side.length>=TEAM_SIZE?'disabled':''}>+ Bot</button><button type="button" data-delbot="${t}" ${bots?'':'disabled'}>- Bot</button></div>`:''}</div>`;
+  }).join('');
+  $('#start').textContent=ok?`Start ${a} v ${b}`:'Start match';
+  if(isHost){$('#start').disabled=!ok;$('#bots').disabled=a>=TEAM_SIZE&&b>=TEAM_SIZE;}
+  const need=ok?`Sides are even: ${a} v ${b}.`:`Sides must be equal to start (now ${a} v ${b}).`;
+  $('#lobbyHint').textContent=need+(isHost?(ok?' You can start.':' Share the link or have someone switch sides.'):' Waiting for the host.');
+}
+$('#teams').addEventListener('click',e=>{
+  const btn=e.target.closest('button');if(!btn||btn.disabled)return;
+  if(isHost&&btn.dataset.addbot!==undefined){if(addSideBot(+btn.dataset.addbot))broadcastRoster();return;}
+  if(isHost&&btn.dataset.delbot!==undefined){const bot=sideBot(+btn.dataset.delbot);if(bot){players.delete(bot.pid);broadcastRoster();}return;}
+  if(btn.dataset.team===undefined)return;const t=+btn.dataset.team;
+  if(isHost)switchTeam(players.get(myPid),t);else if(hostConn&&hostConn.open)hostConn.send({t:'team',team:t});
+});
 $('#copyCode').onclick=()=>{
   const link=location.href.split('#')[0]+'#'+roomCode;
   const done=()=>{$('#copyCode').textContent='Copied';setTimeout(()=>$('#copyCode').textContent='Copy link',1400);};
@@ -1377,17 +1638,36 @@ $('#copyCode').onclick=()=>{
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(link).then(done,fallback);else fallback();
 };
 $('#bots').onclick=()=>{
-  let b=0;while(players.size<MINP){const p=addPlayer('Bot '+(++b+countBots()),true);if(!p)break;}
+  if(teamMode){for(const t of [0,1])while(addSideBot(t));broadcastRoster();return;}
+  while(players.size<MINP){const p=addPlayer(botName(),true);if(!p)break;}
   broadcastRoster();
 };
 function countBots(){let c=0;for(const p of players.values())if(p.bot)c++;return c;}
-$('#start').onclick=()=>{if(isHost&&players.size>=MINP)showMapSelect();};
+$('#start').onclick=()=>{if(isHost&&(teamMode?teamsReady(players.values()):players.size>=MINP))showMapSelect();};
 $('#leaveLobby').onclick=()=>leave();
 $('#leaveEnd').onclick=()=>leave();
-$('#again').onclick=()=>{if(!isHost)return;if(solo){showMapSelect();return;}phase='lobby';broadcast({t:'lobby'});showLobby();};
+$('#again').onclick=()=>{if(duel){findMatch(0);return;}if(!isHost)return;if(solo){showMapSelect();return;}phase='lobby';broadcast({t:'lobby'});showLobby();};
 function leave(){cleanup(true);}
 // ---------- map card selection (host, before every match) ----------
 // mini version of the real arena: same ground grid, dead-zone hatch, wall sprites and glowing laser gates as the match itself
+let rollTimer=null;
+function stopRoll(){clearTimeout(rollTimer);rollTimer=null;$('#roll').hidden=true;}
+// flick through the maps, slowing down, and stop on `id`; `done` runs after a short look at the result
+function rollMap(id,done){
+  stopRoll();
+  const el=$('#roll'),cv=$('#rollCv'),thumbs=MAPS.map((m,i)=>mapThumb(i)),N=MAPS.length,steps=N*4;
+  cv.width=thumbs[0].width;cv.height=thumbs[0].height;
+  el.classList.remove('landed');el.hidden=false;$('#rollTitle').textContent='CHOOSING A RANDOM MAP';
+  let k=0;
+  const tick=()=>{
+    const i=(((id-steps+k)%N)+N)%N;   // counted backwards from the end, so the last frame is always `id`
+    cv.getContext('2d').drawImage(thumbs[i],0,0);$('#rollName').textContent=MAPS[i].name;
+    if(k<steps){sfxUI('tap');k++;rollTimer=setTimeout(tick,60+300*Math.pow(k/steps,3));return;}
+    el.classList.add('landed');$('#rollTitle').textContent='MAP SELECTED';sfxUI('go');
+    rollTimer=setTimeout(()=>{stopRoll();done&&done();},900);
+  };
+  tick();
+}
 function mapThumb(i){
   const w=400,h=Math.round(w*H/W),s=w/W,c=document.createElement('canvas'),bs=document.createElement('canvas');c.width=bs.width=w;c.height=bs.height=h;
   const g=bs.getContext('2d'),keep=mapId;
@@ -1559,13 +1839,35 @@ function thumbFX(now){
 requestAnimationFrame(thumbFX);
 let cardsBuilt=false,mapCur=0,thumbRetry=0;
 function mapGo(i){
+  const was=mapCur;
   const n=MAPS.length+1;mapCur=Math.max(0,Math.min(n-1,i));   // last card is the random card
   $('#mapCards').style.transform=`translateX(calc(${-mapCur} * (100% + 16px)))`;
   [...$('#mapCards').children].forEach((c,k)=>c.classList.toggle('cur',k===mapCur));
   [...$('#mapDots').children].forEach((c,k)=>c.classList.toggle('on',k===mapCur));
   $('#mapPrev').disabled=mapCur===0;$('#mapNext').disabled=mapCur===n-1;
+  if(mapCur!==was&&!$('#mapsel').hidden)sfxUI('slide');
 }
+function renderMapCount(){   // who is in, and how many more can still join
+  const list=[...roster.values()],bots=list.filter(r=>r.bot).length,people=list.length-bots;
+  const n=(v,w)=>`<b>${v}</b> ${w}${v===1?'':'s'}`;
+  let t=`${n(people,'player')} · ${n(bots,'bot')}`;
+  const open=Math.max(0,MAXP-(teamMode?people:list.length));
+  if(teamMode){const a=teamCount(list,0),b=teamCount(list,1);t+=` · ${TEAM_NAMES[0]} <b>${a}/${TEAM_SIZE}</b> · ${TEAM_NAMES[1]} <b>${b}/${TEAM_SIZE}</b>${a===b?'':' · sides uneven'}`;}
+  if(!solo)t+=` · <b>${open}</b> more can join (max ${MAXP})`;
+  else t+=` · <b>${list.length}</b> in match`;
+  $('#mapCount').innerHTML=t;
+}
+$('#mapSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-n]');if(!b||!solo||picking)return;
+  enemies=+b.dataset.n;try{localStorage.setItem('pa-enemies',enemies)}catch(err){}
+  renderSeg();
+  for(const [pid,p] of players)if(p.bot)players.delete(pid);
+  for(let i=1;i<=enemies;i++)addPlayer(botName(),true);
+  broadcastRoster();
+});
 function showMapSelect(){
+  renderKills();$('#mapBots').hidden=!solo;$('#mapsel').classList.toggle('solo',solo);
+  renderMapCount();
   if(!cardsBuilt){cardsBuilt=true;
     MAPS.forEach((m,i)=>{const b=document.createElement('button');b.type='button';b.className='mapcard';b.dataset.m=i;
       b.appendChild(mapThumb(i));b.insertAdjacentHTML('beforeend',`<b>${esc(m.name)}</b><span class="d">${esc(m.desc)}</span>`);$('#mapCards').appendChild(b);
@@ -1587,15 +1889,18 @@ function playMap(i){   // the last card is the random card: land on a real map, 
   if(i<MAPS.length){startMatch(i);return;}
   picking=true;
   const r=Math.random()*MAPS.length|0;
-  mapGo(r);
-  setTimeout(()=>{picking=false;if(isHost&&!screens.mapsel.hidden)startMatch(r);},700);
+  broadcast({t:'roll',map:r});
+  rollMap(r,()=>{picking=false;if(isHost&&!screens.mapsel.hidden)startMatch(r);});
 }
 $('#mapPlay').onclick=()=>playMap(mapCur);
 let killPick=15;try{const v=+localStorage.getItem('pa-target');if(KILL_OPTS.includes(v))killPick=v;}catch(e){}
-function renderKills(){$('#killBtns').innerHTML=KILL_OPTS.map(k=>`<button type="button" data-k="${k}" aria-pressed="${k===killPick}" aria-label="${k} kills to win">${k}</button>`).join('');}
+const TEAM_KILLS=[30,40,50];
+let teamKillPick=30;try{const v=+localStorage.getItem('pa-team-target');if(TEAM_KILLS.includes(v))teamKillPick=v;}catch(e){}
+function renderKills(){$('#killBtns').innerHTML=(teamMode?TEAM_KILLS:KILL_OPTS).map(k=>`<button type="button" data-k="${k}" aria-pressed="${k===(teamMode?teamKillPick:killPick)}" aria-label="${k} kills to win">${k}</button>`).join('');}
 $('#killBtns').addEventListener('click',e=>{
   const b=e.target.closest('button[data-k]');if(!b||!isHost||picking)return;
-  killPick=+b.dataset.k;try{localStorage.setItem('pa-target',killPick)}catch(err){}
+  if(teamMode)teamKillPick=+b.dataset.k;else killPick=+b.dataset.k;
+  try{localStorage.setItem(teamMode?'pa-team-target':'pa-target',+b.dataset.k)}catch(err){}
   renderKills();
 });
 renderKills();
@@ -1688,19 +1993,34 @@ $('#mapBack').onclick=()=>{if(solo)leave();else showLobby();};
 function inWall(x,y,m){for(const w of WALLS)if(x>w[0]-m&&x<w[0]+w[2]+m&&y>w[1]-m&&y<w[1]+w[3]+m)return true;
   for(const w of laserWalls())if(x>w[0]-m&&x<w[0]+w[2]+m&&y>w[1]-m&&y<w[1]+w[3]+m)return true;   // lit lasers stop bullets too
   return false;}
+// coop bases: Red on the left edge, Blue mirrored on the right; five fixed slots around the middle of each
+function baseSpot(p){
+  const want=[0,-1,1,-2,2],mates=[...players.values()].filter(q=>q.team===p.team),slot=Math.max(0,mates.indexOf(p))%5;
+  const bx=p.team===0?R+90:W-R-90,by=H/2+want[slot]*200;
+  const ok=(x,y)=>SPAWN.some(z=>x>=z[0]+R+8&&x<=z[0]+z[2]-R-8&&y>=z[1]+R+8&&y<=z[1]+z[3]-R-8)&&!inWall(x,y,R+8)
+    &&![...players.values()].some(q=>q!==p&&q.alive&&Math.hypot(q.x-x,q.y-y)<TCLR);
+  for(let d=0;d<W;d+=30)for(let k=0,n=d?Math.ceil(d/8):1;k<n;k++){   // nearest clear point to the slot, searching outward
+    const a=k/n*6.283,x=bx+Math.cos(a)*d,y=by+Math.sin(a)*d;
+    if(ok(x,y))return {x,y};
+  }
+  return null;
+}
+const maxHp=()=>teamMode?200:100,shieldHits=()=>teamMode?2:1;   // coop mode: twice the health, twice the barrier
 function spawn(p){
   let best=null,bs=-1;
+  if(teamMode){p.alive=false;best=baseSpot(p);}
   const area=SPAWN.reduce((a,z)=>a+z[2]*z[3],0);
-  for(let k=0;k<40;k++){
+  for(let k=0;k<40&&!(teamMode&&best);k++){
     let r=Math.random()*area,z=SPAWN[0];              // pick a spawn zone, weighted by its area, then a point inside it
     for(const q of SPAWN){r-=q[2]*q[3];if(r<=0){z=q;break;}}
     const x=z[0]+R+40+Math.random()*(z[2]-2*R-80),y=z[1]+R+40+Math.random()*(z[3]-2*R-80);
     if(inWall(x,y,R+8))continue;
-    let md=1e9;for(const q of players.values())if(q!==p&&q.alive)md=Math.min(md,Math.hypot(q.x-x,q.y-y));
+    if(teamMode&&k<30&&(p.team===0?x>W/2:x<W/2))continue;   // each side starts on its own half (falls back to anywhere if no room)
+    let md=1e9;for(const q of players.values())if(q!==p&&q.alive&&!(teamMode&&q.team===p.team))md=Math.min(md,Math.hypot(q.x-x,q.y-y));
     if(md>bs){bs=md;best={x,y};}
   }
   if(!best)best={x:SPAWN[0][0]+SPAWN[0][2]/2,y:SPAWN[0][1]+SPAWN[0][3]/2};
-  p.x=best.x;p.y=best.y;p.hp=100;p.sh=1;p.rf=0;p.alive=true;p.respawn=0;p.cd=.5;p.dashT=0;p.dm=1;p.dp=0;p.dact=0;p.kx=p.ky=0;
+  p.x=best.x;p.y=best.y;p.hp=maxHp();p.sh=1;p.sc=shieldHits();p.rf=0;p.alive=true;p.respawn=0;p.cd=.5;p.dashT=0;p.dm=1;p.dp=0;p.dact=0;p.kx=p.ky=0;
 }
 function doDrop(){
   // earlier drops stay on the field until somebody collects them
@@ -1729,17 +2049,19 @@ function collectPickups(list){
     if(!p.alive)continue;
     for(let i=pickups.length-1;i>=0;i--){
       const k=pickups[i];if(Math.hypot(k.x-p.x,k.y-p.y)>PICK_R)continue;
-      if(k.type==='b'&&p.sh>=1)continue;            // shield already up: leave the battery for someone who needs it
-      if(k.type==='a'){p.rf=RAPID_SECS;p.cd=0;}else p.sh=1;
+      if(k.type==='b'&&p.sh>=1&&p.sc>=shieldHits())continue;            // shield already up: leave the battery for someone who needs it
+      if(k.type==='a'){p.rf=RAPID_SECS;p.cd=0;}else{p.sh=1;p.sc=shieldHits();}
       events.push(['u',p.pid,k.type,Math.round(k.x),Math.round(k.y)]);pickups.splice(i,1);
     }
   }
 }
 function startMatch(id){
-  loadMap(id,true);
+  if(teamMode&&!teamsReady(players.values())){showLobby();toast('Sides are no longer equal');return;}   // someone joined or left during map select
+  teamScore=[0,0];for(const p of players.values())p.alive=false;(id,true);
   phase='play';bullets=[];events=[];pickups=[];pickupsNet=[];dropT=DROP_EVERY;
-  for(const p of players.values()){p.kills=0;p.deaths=0;spawn(p);}
-  TARGET=killPick;broadcast({t:'start',map:mapId,target:TARGET});enterGame();startTicker();holdUntil=performance.now()+TR_MS+350;
+  refreshBotRanks();broadcastRoster();
+  for(const p of players.values()){p.kills=0;p.deaths=0;p.dodged=null;p.dodgeT=0;p.target=null;p.think=0;spawn(p);}
+  stopSearch();TARGET=duel?DUEL_KILLS:teamMode?teamKillPick:killPick;broadcast({t:'start',map:mapId,target:TARGET});enterGame();startTicker();holdUntil=performance.now()+TR_MS+350;
 }
 let holdUntil=0;
 function startTicker(){
@@ -1808,7 +2130,7 @@ function step(dt){
     if(p.bot)botThink(p,dt);
     const i=p.input;
     let mx=i.r-i.l,my=i.d-i.u;const len=Math.hypot(mx,my);if(len){mx/=len;my/=len;}
-    if(p.sh<1)p.sh=Math.min(1,p.sh+dt/SH_RECHARGE);
+    if(p.sh<1){p.sh=Math.min(1,p.sh+dt/SH_RECHARGE);if(p.sh>=1)p.sc=shieldHits();}
     p.rf=Math.max(0,(p.rf||0)-dt);p.cd=Math.max(0,p.cd-dt);p.dashT=Math.max(0,p.dashT-dt);
     if(i.dash&&!p.dp&&len&&p.dm>=DASH_COST-1e-6){p.dashT=DASH_TIME;p.dm=Math.max(0,p.dm-DASH_COST);p.dx=mx;p.dy=my;p.dh=0;p.dact=1;}   // tap: one dash for 1/10 of the bar
     if(i.dash&&p.dact){p.dh+=dt;if(p.dh>DASH_TIME){   // long press: keep dashing while the bar drains
@@ -1822,10 +2144,10 @@ function step(dt){
     p.angle=i.a;
     if(p.dashT>0)p.hd=Math.atan2(p.dy,p.dx);else if(len)p.hd=Math.atan2(my,mx);   // heading for the body hitbox
     if(i.f&&p.cd<=0){
-      p.cd=RELOAD*(p.rf>0?.5:1);   // ammunition pickup = rapid fire
+      p.cd=RELOAD*(p.rf>0?.5:1)+(p.bot?(1-botSkill(p))*.6:0);   // ammunition pickup = rapid fire; low-rank bots are slow on the trigger
       const c=Math.cos(p.angle),s=Math.sin(p.angle);
       bullets.push({x:p.x+c*MUZ,y:p.y+s*MUZ,vx:c*820,vy:s*820,life:2,owner:p.pid});events.push(['f',p.pid]);
-      if(!p.bot&&!knockBlocked(p,-c,-s,KNOCK_DIST)){p.kx=-c*KNOCK_DIST*KNOCK_DECAY;p.ky=-s*KNOCK_DIST*KNOCK_DECAY;}   // knockback on human players' own tanks, skipped when a barrier is right behind
+      if((!p.bot||duel)&&!knockBlocked(p,-c,-s,KNOCK_DIST)){p.kx=-c*KNOCK_DIST*KNOCK_DECAY;p.ky=-s*KNOCK_DIST*KNOCK_DECAY;}   // knockback on human players' own tanks, skipped when a barrier is right behind
     }
   }
   for(let pass=0;pass<2;pass++)for(let a=0;a<list.length;a++)for(let b=a+1;b<list.length;b++){
@@ -1839,16 +2161,18 @@ function step(dt){
     if(b.life<=0||b.x<0||b.y<0||b.x>W||b.y>H||inWall(b.x,b.y,0)){bullets.splice(k,1);continue;}
     for(const p of list){
       if(!p.alive||p.pid===b.owner)continue;
+      if(teamMode&&players.get(b.owner)?.team===p.team)continue;   // no friendly fire: shells pass through teammates
       const shUp=p.sh>=1;
       if(shUp?hitShield(p,b.x,b.y,3):hitTank(p,b.x,b.y,3)){
         bullets.splice(k,1);
-        if(shUp){p.sh=0;events.push(['s',p.pid,Math.round(b.x),Math.round(b.y)]);break;}   // barrier absorbs the hit and drops
+        if(shUp){if(--p.sc>0){events.push(['h',p.pid]);break;}p.sh=0;events.push(['s',p.pid,Math.round(b.x),Math.round(b.y)]);break;}   // barrier absorbs the hit and drops
         p.hp-=100;events.push(['h',p.pid]);
         if(p.hp<=0){
           p.alive=false;p.hp=0;p.respawn=3;p.deaths++;
           const killer=players.get(b.owner);if(killer)killer.kills++;
           events.push(['k',b.owner,p.pid,Math.round(p.x),Math.round(p.y)]);
-          if(killer&&killer.kills>=TARGET){endMatch(killer);return;}
+          if(teamMode&&killer)teamScore[killer.team]++;
+          if(killer&&(teamMode?teamScore[killer.team]:killer.kills)>=TARGET){endMatch(killer);return;}
         }
         break;
       }
@@ -1858,33 +2182,36 @@ function step(dt){
 function endMatch(winner){
   phase='end';stopTicker();
   const s=makeSnap();applySnap(s);broadcast(s);
-  const m={t:'end',winner:winner.pid,scores:[...players.values()].map(p=>({pid:p.pid,k:p.kills,d:p.deaths})).sort((a,b)=>b.k-a.k||a.d-b.d)};
+  const m={t:'end',winner:winner.pid,team:teamMode?winner.team:undefined,ts:teamScore.slice(),scores:[...players.values()].map(p=>({pid:p.pid,k:p.kills,d:p.deaths})).sort((a,b)=>b.k-a.k||a.d-b.d)};
   broadcast(m);showEnd(m);
 }
 function makeSnap(){
-  return {t:'snap',q:++snapSeq,lt:Date.now(),
-    p:[...players.values()].map(p=>[p.pid,Math.round(p.x*10)/10,Math.round(p.y*10)/10,Math.round(p.angle*100)/100,Math.round(p.sh*100)/100,p.alive?1:0,p.kills,p.deaths,p.dashT>0?1:0,Math.ceil(Math.max(0,p.respawn)),Math.round(Math.max(0,p.rf||0)*10)/10,Math.round((p.dm===undefined?1:p.dm)*100)/100,p.inSeq||0,p.inAt?Math.round(performance.now()-p.inAt):0]),
+  return {t:'snap',ts:teamScore.slice(),q:++snapSeq,lt:Date.now(),
+    p:[...players.values()].map(p=>[p.pid,Math.round(p.x*10)/10,Math.round(p.y*10)/10,Math.round(p.angle*100)/100,Math.round(p.sh*100)/100,p.alive?1:0,p.kills,p.deaths,p.dashT>0?1:0,Math.ceil(Math.max(0,p.respawn)),Math.round(Math.max(0,p.rf||0)*10)/10,Math.round((p.dm===undefined?1:p.dm)*100)/100,p.inSeq||0,p.inAt?Math.round(performance.now()-p.inAt):0,p.hp,p.sc||0]),
     b:bullets.map(b=>[Math.round(b.x),Math.round(b.y),Math.round(b.vx),Math.round(b.vy),b.owner]),
     u:pickups.map(k=>[k.id,k.type,Math.round(k.x),Math.round(k.y)]),
     e:events.splice(0)};
 }
 function botThink(p,dt){
+  const sk=botSkill(p),mix=(a,b)=>a+(b-a)*sk;   // every ability slides from the Recruit value to the Commander General value
   p.think-=dt;
   if(p.think<=0){
-    p.think=.3+Math.random()*.4;
+    p.think=mix(.55,.15)+Math.random()*mix(.5,.2);   // reaction time
     let best=null,bd=1e9;
-    for(const q of players.values()){if(q===p||!q.alive)continue;const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;best=q;}}
+    for(const q of players.values()){if(q===p||!q.alive||(teamMode&&q.team===p.team))continue;const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;best=q;}}
     p.target=best;
     if(Math.hypot(p.x-p.lx,p.y-p.ly)<20)p.strafe*=-1;else if(Math.random()<.3)p.strafe*=-1;
-    p.lx=p.x;p.ly=p.y;p.err=(Math.random()-.5)*.32;p.fireOn=Math.random()<.8;
+    p.lx=p.x;p.ly=p.y;p.err=(Math.random()-.5)*mix(.58,.05);p.fireOn=Math.random()<mix(.55,.97);   // aim wobble, trigger discipline
   }
   const i=p.input;i.u=i.d=i.l=i.r=i.f=i.dash=0;
   const t=p.target;if(!t||!t.alive)return;
   const dx=t.x-p.x,dy=t.y-p.y,d=Math.hypot(dx,dy)||1;
-  i.a=Math.atan2(dy,dx)+p.err;
+  {const ti=t.input,len=Math.hypot(ti.r-ti.l,ti.d-ti.u)||1,lead=d/820*375*Math.max(0,sk-.2)/.8;   // higher ranks aim ahead of a moving target
+   const want=Math.atan2(dy+(ti.d-ti.u)/len*lead,dx+(ti.r-ti.l)/len*lead)+p.err,turn=((want-i.a+Math.PI*3)%(Math.PI*2))-Math.PI,max=mix(2.6,14)*dt;
+   i.a+=Math.max(-max,Math.min(max,turn));}   // turret turn speed
   let mx=0,my=0;
   if(d>380){mx=dx/d;my=dy/d;}else if(d<200){mx=-dx/d;my=-dy/d;}
-  mx+=-dy/d*p.strafe*.8;my+=dx/d*p.strafe*.8;
+  mx+=-dy/d*p.strafe*mix(.2,1);my+=dx/d*p.strafe*mix(.2,1);
   for(const q of players.values()){if(q===p||!q.alive)continue;const ox=p.x-q.x,oy=p.y-q.y,od=Math.hypot(ox,oy)||1;
     if(od<TCLR*1.7){const w=(TCLR*1.7-od)/(TCLR*.7)*1.6;mx+=ox/od*w;my+=oy/od*w;}}   // keep the clearance instead of ramming
   if(mx||my){   // steer around walls so bots can work through rooms and doorways
@@ -1893,12 +2220,27 @@ function botThink(p,dt){
     if(!clear(a0)){const sg=p.strafe>0?1:-1;
       for(const o of [.8,-.8,1.57,-1.57,2.35,-2.35,3.14]){const a=a0+o*sg;if(clear(a)){mx=Math.cos(a);my=Math.sin(a);break;}}}
   }
-  {let pk=null,pd=800;for(const k of pickups){if(k.type==='b'&&p.sh>=1)continue;const dd=Math.hypot(k.x-p.x,k.y-p.y);if(dd<pd){pd=dd;pk=k;}}
+  {let pk=null,pd=800;for(const k of pickups){if(k.type==='b'&&p.sh>=1&&p.sc>=shieldHits())continue;const dd=Math.hypot(k.x-p.x,k.y-p.y);if(dd<pd){pd=dd;pk=k;}}
    if(pk&&d>240){mx=mx*.3+(pk.x-p.x)/pd;my=my*.3+(pk.y-p.y)/pd;}}   // grab ammo / a battery when nothing is on top of us
   if(mx||my){const a0=Math.atan2(my,mx),clear=a=>!inWall(p.x+Math.cos(a)*48,p.y+Math.sin(a)*48,R+6)&&!inWall(p.x+Math.cos(a)*100,p.y+Math.sin(a)*100,R+2);
     if(!clear(a0)){const sg=p.strafe>0?1:-1;for(const o of [.8,-.8,1.57,-1.57,2.35,-2.35,3.14]){const a=a0+o*sg;if(clear(a)){mx=Math.cos(a);my=Math.sin(a);break;}}}}
   i.r=+(mx>.3);i.l=+(mx<-.3);i.d=+(my>.3);i.u=+(my<-.3);
-  i.f=+(d<650&&p.fireOn);
+  let seen=true;
+  if(sk>.3)for(let q=60;q<d-40;q+=40)if(inWall(p.x+dx*q/d,p.y+dy*q/d,0)){seen=false;break;}   // trained bots don't waste shots on walls
+  i.f=+(d<mix(520,760)&&p.fireOn&&seen);
+  // dodging: each incoming shell gets one chance to be noticed; the best bots also dash out of the way
+  for(const bl of bullets){
+    if(bl.owner===p.pid||bl===p.dodged||(teamMode&&players.get(bl.owner)?.team===p.team))continue;
+    const rx=p.x-bl.x,ry=p.y-bl.y,v2=bl.vx*bl.vx+bl.vy*bl.vy,tc=(rx*bl.vx+ry*bl.vy)/v2;
+    if(tc<=0||tc>.5)continue;
+    const ox=rx-bl.vx*tc,oy=ry-bl.vy*tc;if(Math.hypot(ox,oy)>120)continue;
+    p.dodged=bl;
+    if(Math.random()<Math.max(0,sk-.2)*1.1){const side=ox*-bl.vy+oy*bl.vx>=0?1:-1,v=Math.sqrt(v2);p.dodgeT=.35;p.ddx=-bl.vy/v*side;p.ddy=bl.vx/v*side;p.dodgeDash=sk>.55;}
+  }
+  if(p.dodgeT>0){
+    p.dodgeT-=dt;i.r=+(p.ddx>.3);i.l=+(p.ddx<-.3);i.d=+(p.ddy>.3);i.u=+(p.ddy<-.3);
+    i.dash=+(p.dodgeDash&&p.dodgeT>.27);
+  }
 }
 
 // ---------- low-lag networking ----------
@@ -1994,16 +2336,16 @@ function applySnap(s){
     if(s.q!==undefined){if(s.q<=snapQ)return;snapQ=s.q;}   // late packet: a newer one was already shown
     if(s.lt)noteClock(s.lt);                              // also keeps lasers in step with the host's clock
   }
-  snapT=performance.now();bulletsLt=s.lt;
+  snapT=performance.now();bulletsLt=s.lt;if(s.ts)teamScore=s.ts;
   const seen=new Set();
   for(const a of s.p){
-    const [pid,x,y,ang,sh,alive,k,d,dash,rt,rf,dm,ack,age]=a;seen.add(pid);
+    const [pid,x,y,ang,sh,alive,k,d,dash,rt,rf,dm,ack,age,hp,sc]=a;seen.add(pid);
     let v=view.get(pid);
     if(!v){v={x,y,a:ang,flash:0};view.set(pid,v);}
     if(alive&&!v.alive){v.x=x;v.y=y;v.buf=[];if(pid===myPid)pred=null;}
     if(!isHost&&s.lt){const b=v.buf||(v.buf=[]),l=b[b.length-1];if(l&&Math.hypot(x-l[1],y-l[2])>300)b.length=0;b.push([s.lt,x,y,ang]);if(b.length>24)b.shift();
       if(pid===myPid&&alive&&ack)reconcile(x,y,ack,age,dm);}
-    v.tx=x;v.ty=y;v.ta=ang;v.sh=sh;v.alive=!!alive;v.k=k;v.d=d;v.dash=!!dash;v.rt=rt;v.rf=rf||0;v.dm=dm===undefined?1:dm;
+    v.tx=x;v.ty=y;v.ta=ang;v.sh=sh;v.alive=!!alive;v.k=k;v.d=d;v.dash=!!dash;v.rt=rt;v.rf=rf||0;v.dm=dm===undefined?1:dm;v.hp=hp;v.sc=sc;
   }
   for(const pid of [...view.keys()])if(!seen.has(pid))view.delete(pid);
   bulletsNet=s.b;pickupsNet=s.u||[];
@@ -2114,14 +2456,14 @@ function burst(x,y,color){for(let i=0;i<40;i++){const a=Math.random()*6.283,s=(6
   particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:(.5+Math.random()*.4)*1.5,max:1.35,color,sz:4.8});}}   // 1.2x bigger, lasts 1.5x longer
 
 // ---------- game screen ----------
-function enterGame(){killXP=0;
+function enterGame(){stopSearch();stopRoll();killXP=0;if(!isHost)teamScore=[0,0];
   phase='play';pred=null;view.clear();bulletsNet=[];pickupsNet=[];particles=[];fxs.length=0;scorches.length=0;trails.length=0;$('#feed').innerHTML='';
   show('game');gameT0=performance.now();tryLandscapeLock();resize();
   resetTouch();$('#touch').hidden=!isTouch;$('#game').classList.toggle('touch',isTouch);
   updateMapbar();
   if(!isHost){stopSend();sendTimer=setInterval(sendInput,33);}
 }
-function updateMapbar(){$('#target').textContent=`${MAPS[mapId].name} · First to ${TARGET} kills`;}
+function updateMapbar(){$('#target').textContent=teamMode?`${TEAM_NAMES[0]} ${teamScore[0]} - ${teamScore[1]} ${TEAM_NAMES[1]} · First to ${TARGET}`:`${MAPS[mapId].name} · First to ${TARGET} kills`;}
 function stopSend(){if(sendTimer){clearInterval(sendTimer);sendTimer=null;}}
 function sendInput(){
   const c=hostConn;if(!c||!c.open)return;
@@ -2136,12 +2478,13 @@ function showEnd(m){
   phase='end';stopSend();
   const w=roster.get(m.winner);
   $('#endTitle').innerHTML=`<span style="color:${w?w.color:'#fff'}">${esc(w?w.name:'Someone')}</span> wins`;
+  if(teamMode&&m.team!==undefined)$('#endTitle').innerHTML=`<span style="color:${TEAM_HEX[m.team]}">${TEAM_NAMES[m.team]} team</span> wins ${m.ts[m.team]}-${m.ts[1-m.team]}`;
   $('#endList').innerHTML=m.scores.map(s=>{const r=roster.get(s.pid)||{name:'?',color:'#888'};
     return `<li><span class="dot" style="background:${r.color}"></span><span class="nm">${esc(r.name)}</span>${s.pid===myPid?'<span class="you">(you)</span>':''}${rankBadge(r.xp,true)}<span class="tag">${s.k} K / ${s.d} D</span></li>`;}).join('');
   awardXP(m);
-  $('#again').hidden=!isHost;
-  $('#again').textContent=solo?'Play again':'Back to lobby';
-  $('#endHint').textContent=solo?'Same number of enemies. Change it from the menu.':isHost?'Everyone returns to the lobby when you continue.':'Waiting for the host to continue.';
+  $('#again').hidden=!isHost&&!duel;
+  $('#again').textContent=duel?'Find new match':solo?'Play again':'Back to lobby';
+  $('#endHint').textContent=duel?'':solo?'You can change the number of enemies on the map screen.':isHost?'Everyone returns to the lobby when you continue.':'Waiting for the host to continue.';
   transition();$('#end').hidden=false;fitEnd();
 }
 
@@ -2361,7 +2704,7 @@ function frame(now){
       if(touch.manual)aim=touch.ang;
       else{
         let bd=1e9,t=null;
-        for(const [pid,v] of view){if(pid===myPid||!v.alive||v.tx===undefined)continue;const d=Math.hypot(v.x-me.x,v.y-me.y);if(d<bd){bd=d;t=v;}}
+        for(const [pid,v] of view){if(pid===myPid||isMate(pid)||!v.alive||v.tx===undefined)continue;const d=Math.hypot(v.x-me.x,v.y-me.y);if(d<bd){bd=d;t=v;}}
         if(t)aim=Math.atan2(t.y-me.y,t.x-me.x);
       }
     }else if(!touch.used){
@@ -2370,7 +2713,7 @@ function frame(now){
       if(autoT&&me.alive){
         let bd=1500,t=null,tp=-1;
         for(const [pid,v] of view){
-          if(pid===myPid||!v.alive||v.tx===undefined)continue;
+          if(pid===myPid||isMate(pid)||!v.alive||v.tx===undefined)continue;
           const d=Math.hypot(v.x-me.x,v.y-me.y);if(d>=bd)continue;
           let clear=true;for(let s=30;s<d;s+=24){if(inWall(me.x+(v.x-me.x)*s/d,me.y+(v.y-me.y)*s/d,0)){clear=false;break;}}
           if(clear){bd=d;t=v;tp=pid;}
@@ -2598,6 +2941,7 @@ function draw(now){
     if(v.dash){ctx.globalAlpha=.25;ctx.fillStyle=r.color;ctx.beginPath();ctx.arc(v.x-Math.cos(v.a)*0,v.y,R+6,0,6.283);ctx.fill();ctx.globalAlpha=1;}
     drawTank(v,r.color,pid===myPid?aim:v.a);
     drawShield(v,now,pid===myPid);
+    if(teamMode)drawCoopBars(v);
     if(v.rf>0){ctx.strokeStyle='#ffb020';ctx.lineWidth=4;ctx.globalAlpha=.9;ctx.beginPath();ctx.arc(v.x,v.y,60,-Math.PI/2,-Math.PI/2+6.283*Math.min(1,v.rf/RAPID_SECS));ctx.stroke();ctx.globalAlpha=1;}   // rapid-fire timer
     if(v.flash>0){ctx.globalAlpha=v.flash*.6;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(v.x,v.y,48,0,6.283);ctx.fill();ctx.globalAlpha=1;}
     if(pid===myPid){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(v.x,v.y,52,0,6.283);ctx.stroke();}
@@ -2660,6 +3004,21 @@ function hexLayer(R0,seed,t,q){
     g.restore();}
   return L;
 }
+// coop only: two-hit barrier shown on a quarter of the shield's edge (left side), two-hit health under the tank
+function drawCoopBars(v){
+  const x=v.x,y=v.y,from=Math.PI*.75,span=Math.PI/2,gap=.05,half=span/2,up=(v.sh===undefined?1:v.sh)>=1;
+  ctx.save();ctx.lineCap='butt';
+  const arc=(a,b,col,w)=>{ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.arc(x,y,SH_R+9,a,b);ctx.stroke();};
+  arc(from-.015,from+span+.015,'#0b0e13',11);
+  if(up){for(let i=0;i<2;i++)arc(from+i*half+gap/2,from+(i+1)*half-gap/2,i<v.sc?'#4fd8ff':'#26323f',7);}   // fills from the bottom up
+  else arc(from,from+span*Math.max(0,v.sh),'#2b7f99',7);   // broken: recharge progress
+  const max=200,hp=Math.max(0,Math.min(max,v.hp===undefined?max:v.hp)),w=72,bx=x-w/2,by=y+66;
+  ctx.fillStyle='#0b0e13';ctx.fillRect(bx-2,by-2,w+4,12);
+  ctx.fillStyle='#26323f';ctx.fillRect(bx,by,w,8);
+  ctx.fillStyle=hp>max/2?'#4ade80':'#ffb020';ctx.fillRect(bx,by,w*hp/max,8);
+  ctx.fillStyle='#0b0e13';ctx.fillRect(x-1,by,2,8);
+  ctx.restore();
+}
 function drawShield(v,now,mine,cx){
   cx=cx||ctx;
   const t=now/1000,sh=v.sh===undefined?1:v.sh,x=v.x,y=v.y,R0=SH_R;
@@ -2698,11 +3057,13 @@ function hud(me,now){
     boardT=now;
     const rows=[...view.entries()].map(([pid,v])=>({pid,k:v.k||0,d:v.d||0,r:roster.get(pid)||{name:'?',color:'#888'}})).sort((a,b)=>b.k-a.k||a.d-b.d);
     const row=o=>`<div class="${o.pid===myPid?'me':''}"><span class="dot" style="background:${o.r.color}"></span><span>${esc(o.r.name)}${rankBadge(o.r.xp,1)}</span><span class="num">${o.k}</span><span class="num">${o.d}</span></div>`;
+    if(teamMode)updateMapbar();
     const bd=$('#board');bd.classList.toggle('min',!boardOpen);bd.setAttribute('aria-expanded',boardOpen);
     const html=boardOpen
       ?'<h3>SCOREBOARD<span>&#9662;</span></h3><div class="hd"><span></span><span>PLAYER</span><span class="num">K</span><span class="num">D</span></div>'+rows.map(row).join('')
       :'<h3>1ST<span>&#9656;</span></h3>'+(rows.length?row(rows[0]):'');
-    if(bd._h!==html){bd._h=html;bd.innerHTML=html;}
+    const th=teamMode?`<h3><b style="color:${TEAM_HEX[0]}">${TEAM_NAMES[0].toUpperCase()} ${teamScore[0]}</b> &nbsp; <b style="color:${TEAM_HEX[1]}">${TEAM_NAMES[1].toUpperCase()} ${teamScore[1]}</b></h3>`:'';
+    if(bd._h!==th+html){bd._h=th+html;bd.innerHTML=th+html;}
     $('#feed').style.top=(bd.offsetTop+bd.offsetHeight+8)+'px';   // kill feed sits right under the scoreboard, whatever its height
   }
 }
@@ -2717,16 +3078,17 @@ function cleanup(toMenu){
   stopTicker();stopSend();
   try{if(hostConn)hostConn.close();}catch(e){}
   try{if(peer)peer.destroy();}catch(e){}
-  peer=null;hostConn=null;isHost=false;solo=false;myPid=-1;roomCode='';laserOff=0;
+  peer=null;hostConn=null;isHost=false;solo=false;teamMode=false;teamScore=[0,0];myPid=-1;roomCode='';laserOff=0;
   players.clear();conns.clear();roster.clear();view.clear();bullets=[];bulletsNet=[];pickups=[];pickupsNet=[];events=[];particles=[];fxs.length=0;scorches.length=0;trails.length=0;
   loadMap(0);
-  mmToken++;
-  $('#create').disabled=false;$('#join').disabled=false;$('#find').disabled=false;$('#find').textContent='Find match';
+  mmToken++;stopRoll();picking=false;
+  $('#create').disabled=false;$('#join').disabled=false;$('#find').disabled=false;$('#find').textContent='Find match';stopSearch();duel=false;
   if(toMenu){phase='menu';show('menu');}
 }
 // progress of the game's pictures, read by the loading screen
 window.paAssets=()=>(SPR.ready/2+(wallsReady?1:0)+[PICKSPR.a,PICKSPR.b].filter(im=>im.complete).length/2)/3;
 })();
 </script>
+<div id="roll" hidden role="status"><p id="rollTitle"></p><canvas id="rollCv"></canvas><b id="rollName"></b></div>
 </body>
 </html>
